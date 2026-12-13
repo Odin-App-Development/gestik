@@ -4,340 +4,424 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Gestik – Kamera-Labor</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js"></script>
 <style>
-:root{--bg:#090b10;--card:#12151d;--line:#222736;--ink:#eef1f7;--mute:#8a93a8;--acc:#4de1ff;--hot:#ff6b5a;--ok:#5cf2a1}
+:root{--bg:#f4f5f7;--card:#fff;--line:#e4e6eb;--ink:#111827;--mute:#6b7280;--acc:#2563eb;--accbg:#eef3ff;--red:#dc2626;--redbg:#fef2f2;--ok:#16a34a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#13202c 0%,transparent 60%),var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;min-height:100vh}
-button{font:inherit;color:inherit;cursor:pointer;border:0}
-button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 24px;max-width:1400px;margin:auto}
-.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.02em}
-.logo i{width:30px;height:30px;border-radius:9px;background:conic-gradient(from 200deg,var(--acc),var(--ok),var(--hot),var(--acc));display:block;box-shadow:0 0 24px #4de1ff55}
-.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);padding:4px;border-radius:14px;position:relative}
-.tabs button{padding:9px 16px;border-radius:10px;background:none;color:var(--mute);font-weight:600;transition:.25s}
-.tabs button.on{background:#1d2330;color:var(--ink);box-shadow:inset 0 0 0 1px #2c3446}
-.tabs button:hover{color:var(--ink)}
+header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.hd{max-width:1440px;margin:auto;padding:0 24px;display:flex;align-items:center;gap:28px;height:60px}
+.brand{font-weight:700;font-size:16px;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.brand i{width:22px;height:22px;border-radius:6px;background:var(--ink);display:grid;place-items:center}
+.brand i::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
+nav{display:flex;gap:4px;overflow-x:auto;flex:1}
+nav button{padding:19px 12px;color:var(--mute);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--ink);border-color:var(--ink)}
+.pill{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);white-space:nowrap}
+.pill b{width:8px;height:8px;border-radius:50%;background:#cbd5e1}
+.pill.live b{background:var(--ok)}.pill.armed b{background:var(--red)}
 
-main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;padding:0 24px 28px;max-width:1400px;margin:auto}
-@media(max-width:950px){main{grid-template-columns:minmax(0,1fr)}}
-.stage{position:relative;border-radius:22px;overflow:hidden;background:#000;aspect-ratio:16/9;border:1px solid var(--line);box-shadow:0 30px 80px #0008}
-.stage canvas{width:100%;height:100%;display:block;object-fit:contain}
+main{max-width:1440px;margin:auto;padding:20px 24px 32px;display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:20px;align-items:start}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;border-radius:12px;overflow:hidden;background:#0b0d10;aspect-ratio:16/9}
+.stage.boot{aspect-ratio:auto;min-height:560px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#vid{position:absolute;inset:0;width:100%;height:100%;opacity:.01;pointer-events:none}
+.hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.hud span{background:rgba(17,24,39,.72);color:#fff;font-size:12px;font-weight:500;padding:5px 10px;border-radius:6px}
+#swCam{pointer-events:auto;cursor:pointer}
+#alarm{position:absolute;left:12px;right:12px;bottom:12px;background:var(--red);color:#fff;border-radius:8px;padding:12px 14px;display:none;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+#alarm.show{display:flex}
+#alarm button{background:#fff;color:var(--red);padding:6px 12px;border-radius:6px;font-weight:600;font-size:13px}
+#toast{position:absolute;top:52px;left:50%;transform:translateX(-50%);background:#fff;color:var(--ink);padding:8px 14px;border-radius:8px;font-weight:500;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.18);opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+
+#start{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#fff;padding:24px}
+#start h1{font-size:28px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+#start p{color:var(--mute);margin:0 auto 20px;max-width:420px}
+#start.qr p{display:none}
 .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-.ghost{padding:14px 22px;border-radius:14px;background:#1a1f2b;font-weight:700;box-shadow:inset 0 0 0 1px #2c3446}
-.ghost:hover{background:#232a39}
-#qrBox{display:none;margin:18px auto 0;background:#fff;padding:12px;border-radius:16px;width:max-content}
-#qrBox svg{display:block;width:200px;height:200px}
-#switchCam{position:absolute;top:14px;left:14px;padding:8px 14px;border-radius:999px;background:#0d1118cc;backdrop-filter:blur(8px);font-size:13px;font-weight:700;box-shadow:inset 0 0 0 1px #2c3446}
+.btn{background:var(--ink);color:#fff;padding:11px 18px;border-radius:8px;font-weight:600}
+.btn:hover{background:#1f2937}
+.btn2{background:#fff;border:1px solid var(--line);padding:10px 16px;border-radius:8px;font-weight:600}
+.btn2:hover{background:#f9fafb}
+.btn.red{background:var(--red)}
+.sm{padding:6px 10px;font-size:13px;border-radius:6px}
+#qrBox{display:none;margin:18px auto 0;padding:10px;border:1px solid var(--line);border-radius:10px;width:max-content}
+#qrBox svg{display:block;width:190px;height:190px}
+#status{margin-top:14px;color:var(--mute);font-size:13px;min-height:20px}
+
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.tools .lbl{color:var(--mute);font-size:13px;margin-right:2px}
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px}
+.seg button{padding:5px 11px;border-radius:5px;font-size:13px;font-weight:500;color:var(--mute)}
+.seg button.on{background:var(--ink);color:#fff}
+.tg{padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:500;color:var(--mute)}
+.tg.on{border-color:var(--acc);background:var(--accbg);color:var(--acc)}
+
+aside{display:flex;flex-direction:column;gap:14px}
+.panel{display:none;flex-direction:column;gap:14px}
+.panel.on{display:flex}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{margin:0 0 12px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h3 small{font-weight:400;color:var(--mute);font-size:12px}
+.mute{color:var(--mute);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:4px 10px;border-radius:999px;background:#f3f4f6;font-size:12px;font-weight:500;color:var(--mute)}
+.chip.on{background:var(--accbg);color:var(--acc)}
+.chip.warn{background:var(--redbg);color:var(--red)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0;padding-top:0}
+.row b{font-weight:600}
+.bar{display:grid;grid-template-columns:120px minmax(0,1fr) 34px;align-items:center;gap:10px;font-size:13px;margin:6px 0}
+.bar div{height:6px;border-radius:3px;background:#eef0f3;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .15s}
+.bar em{font-style:normal;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.big{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.fing{display:flex;gap:3px;margin-top:5px}
+.fing i{width:18px;height:5px;border-radius:2px;background:#e5e7eb}
+.fing i.on{background:var(--acc)}
+.face{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.face:first-child{border-top:0;padding-top:0}
+.face img{width:52px;height:52px;border-radius:8px;object-fit:cover;background:#eee}
+.face input{border:1px solid transparent;border-radius:6px;padding:2px 6px;margin-left:-6px;font-weight:600;width:100%}
+.face input:hover,.face input:focus{border-color:var(--line)}
+.face .meta{font-size:12px;color:var(--mute);margin:1px 0 6px}
+.modes{display:flex;gap:4px;align-items:center}
+.modes button{font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);color:var(--mute)}
+.modes button.on.trusted{background:#f0fdf4;border-color:#86efac;color:var(--ok)}
+.modes button.on.neutral{background:#f3f4f6;color:var(--ink)}
+.modes button.on.alarm{background:var(--redbg);border-color:#fca5a5;color:var(--red)}
+.modes .del{margin-left:auto;border:0}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.sw:first-of-type{border-top:0}
+.sw span small{display:block;color:var(--mute);font-size:12px}
+.sw input[type=checkbox]{appearance:none;width:38px;height:22px;border-radius:11px;background:#d1d5db;position:relative;flex:none;cursor:pointer;transition:.2s}
+.sw input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked{background:var(--acc)}.sw input:checked::after{left:19px}
+#armSw input:checked{background:var(--red)}
+select,input[type=text]{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff;font-size:13px}
+.sw select{margin-top:6px;max-width:170px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.log{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.log:first-child{border-top:0}
+.log img{width:64px;height:36px;border-radius:4px;object-fit:cover;background:#111}
+.log small{display:block;color:var(--mute)}
+.cls{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.cls:first-child{border-top:0}
+.cls b{flex:1;font-weight:600}
+.rec{user-select:none;-webkit-user-select:none;touch-action:none}
+.rec.on{background:var(--red);color:#fff;border-color:var(--red)}
+.add{display:flex;gap:8px;margin-top:12px}.add input{flex:1}
+.score{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:8px}
+.score b{display:block;font-size:24px}.score span{font-size:12px;color:var(--mute)}
+.scenes{display:flex;gap:6px}.scenes i{flex:1;height:26px;border-radius:6px;opacity:.3}.scenes i.on{opacity:1;outline:2px solid var(--ink);outline-offset:2px}
+ul.help{margin:0;padding-left:18px;color:var(--mute);font-size:13px}ul.help li{margin:3px 0}ul.help b{color:var(--ink);font-weight:600}
+
 #phoneUI{display:none;position:fixed;inset:0;background:#000;flex-direction:column}
 body.phone header,body.phone main{display:none}
 body.phone #phoneUI{display:flex}
-#pv{flex:1;width:100%;min-height:0;object-fit:cover;background:#07090d}
-.pbar{padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;background:#090b10}
-.pbar .row{display:flex;gap:10px}
-.pbar .row>*{flex:1}
+#pv{flex:1;width:100%;min-height:0;object-fit:cover}
+.pbar{background:#fff;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+.pbar .btns>*{flex:1}
 #pStatus{text-align:center;color:var(--mute);font-size:14px}
-.stage.boot{aspect-ratio:auto;min-height:620px}
-#start.qr .ring,#start.qr p{display:none}
-#start{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:radial-gradient(circle at 50% 40%,#16202c,#07090d);padding:20px}
-#start h1{font-size:clamp(28px,4vw,46px);line-height:1.05;margin:0 0 10px;letter-spacing:-.03em}
-#start p{color:var(--mute);margin:0 auto 22px;max-width:440px}
-.big{padding:14px 28px;border-radius:14px;background:var(--acc);color:#04131a;font-weight:800;font-size:16px;box-shadow:0 0 40px #4de1ff66;transition:.2s}
-.big:hover{transform:translateY(-2px)}
-#status{margin-top:16px;color:var(--mute);font-size:14px;min-height:20px}
-.ring{width:110px;height:110px;margin:0 auto 22px;border-radius:50%;border:2px solid #4de1ff44;display:grid;place-items:center;animation:pulse 2.4s infinite}
-.ring svg{width:46px;height:46px}
-@keyframes pulse{50%{box-shadow:0 0 0 18px #4de1ff10;border-color:#4de1ffaa}}
-#toast{position:absolute;top:18px;left:50%;transform:translate(-50%,-30px);opacity:0;background:#0d1118dd;backdrop-filter:blur(10px);border:1px solid var(--line);padding:10px 18px;border-radius:999px;font-weight:700;transition:.35s;pointer-events:none;white-space:nowrap}
-#toast.show{transform:translate(-50%,0);opacity:1}
-#fps{position:absolute;bottom:12px;right:14px;font-size:12px;color:#ffffff88}
-
-aside{display:flex;flex-direction:column;gap:14px}
-.panel{display:none;flex-direction:column;gap:14px;animation:in .35s}
-.panel.on{display:flex}
-@keyframes in{from{opacity:0;transform:translateY(8px)}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
-.card h3{margin:0 0 10px;font-size:13px;color:var(--mute);font-weight:600}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{padding:6px 12px;border-radius:999px;background:#1a1f2b;font-size:13px;font-weight:600;color:var(--mute);transition:.2s}
-.chip.on{background:#4de1ff1f;color:var(--acc);box-shadow:inset 0 0 0 1px #4de1ff55}
-.hand{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.hand:first-of-type{border:0}
-.hand b{font-size:17px}
-.hand span{color:var(--mute);font-size:13px}
-.fing{display:flex;gap:4px;margin-top:6px}
-.fing i{width:22px;height:6px;border-radius:3px;background:#262c3a;transition:.15s}
-.fing i.on{background:var(--ok);box-shadow:0 0 8px #5cf2a188}
-.bar{display:grid;grid-template-columns:110px minmax(0,1fr) 36px;align-items:center;gap:10px;font-size:13px;margin:7px 0}
-.bar div{height:8px;border-radius:4px;background:#1d2230;overflow:hidden}
-.bar div i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--ok));border-radius:4px;transition:width .12s}
-.bar em{font-style:normal;color:var(--mute);text-align:right}
-.toggles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.tg{padding:12px;border-radius:12px;background:#1a1f2b;text-align:left;font-weight:700;transition:.2s;box-shadow:inset 0 0 0 1px transparent}
-.tg small{display:block;font-weight:400;color:var(--mute);font-size:12px;margin-top:2px}
-.tg.on{background:#4de1ff14;box-shadow:inset 0 0 0 1px #4de1ff77}
-.tg.on::after{content:"";float:right;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-top:-30px;box-shadow:0 0 10px var(--acc)}
-.sec{width:100%;padding:11px;border-radius:12px;background:#1a1f2b;font-weight:700;transition:.2s}
-.sec:hover{background:#232a39}
-.score{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.score b{display:block;font-size:30px;line-height:1.1;letter-spacing:-.02em}
-.score span{font-size:12px;color:var(--mute)}
-.help{margin:0;padding-left:18px;color:var(--mute);font-size:13.5px}
-.help li{margin:4px 0}
-.help b{color:var(--ink)}
-.vol{display:flex;align-items:center;gap:14px}
-.vol .meter{flex:1;height:12px;border-radius:6px;background:#1d2230;overflow:hidden}
-.vol .meter i{display:block;height:100%;width:50%;background:linear-gradient(90deg,var(--acc),var(--ok));transition:width .1s}
-.vol b{font-size:22px;width:52px;text-align:right}
-.scenes{display:flex;gap:6px}
-.scenes i{flex:1;height:34px;border-radius:9px;opacity:.35;transition:.3s}
-.scenes i.on{opacity:1;transform:scaleY(1.15);box-shadow:0 0 0 2px var(--ink)}
-.kpi{display:flex;justify-content:space-between;align-items:end}
-.kpi b{font-size:40px;line-height:1}
 </style>
 </head>
 <body>
 
-<header>
-  <div class="logo"><i></i>Gestik</div>
-  <nav class="tabs" id="tabs">
-    <button data-m="lab" class="on">Testlabor</button>
-    <button data-m="fx">Effekte</button>
-    <button data-m="game">Spiel</button>
-    <button data-m="ctrl">Steuerung</button>
+<header><div class="hd">
+  <div class="brand"><i></i>Gestik</div>
+  <nav id="tabs">
+    <button data-t="live" class="on">Live</button>
+    <button data-t="faces">Gesichter</button>
+    <button data-t="train">Eigene Erkennung</button>
+    <button data-t="alarm">Alarme</button>
+    <button data-t="extra">Extras</button>
   </nav>
-</header>
+  <div class="pill" id="pill"><b></b><span>Bereit</span></div>
+</div></header>
 
 <main>
-  <section class="stage boot">
+<section>
+  <div class="stage boot" id="stage">
+    <video id="vid" playsinline muted></video>
     <canvas id="cv" width="1280" height="720"></canvas>
+    <div class="hud"><span id="src" hidden>Kamera</span><span id="perf" hidden></span></div>
     <div id="toast"></div>
-    <div id="fps"></div>
-    <button id="switchCam" hidden>Kamera wechseln</button>
+    <div id="alarm"><span id="alarmTxt">Alarm</span><button id="mute">Stumm (1 Min.)</button></div>
     <div id="start">
       <div>
-        <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="#4de1ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
-        <h1>Deine Kamera, deine Hände.</h1>
-        <p>Hände, Finger und Gesicht werden live erkannt. Alles läuft direkt in deinem Browser – das Kamerabild verlässt deinen PC nicht.</p>
+        <h1>Kamera starten</h1>
+        <p>Hände, Gesichter und Objekte werden direkt in deinem Browser erkannt. Bilder und gemerkte Gesichter bleiben auf diesem Gerät.</p>
         <div class="btns">
-          <button class="big" id="go">PC-Kamera starten</button>
-          <button class="ghost" id="phoneBtn">Handy als Kamera</button>
+          <button class="btn" id="go">PC-Kamera verwenden</button>
+          <button class="btn2" id="phoneBtn">Handy als Kamera</button>
         </div>
         <div id="qrBox"></div>
         <div id="status"></div>
       </div>
     </div>
-  </section>
+  </div>
 
-  <aside>
-    <!-- TESTLABOR -->
-    <div class="panel on" data-p="lab">
-      <div class="card">
-        <h3>Erkannt</h3>
-        <div class="chips" id="labChips"></div>
-      </div>
-      <div class="card">
-        <h3>Hände</h3>
-        <div id="labHands"><span style="color:var(--mute)">Halte eine Hand in die Kamera</span></div>
-      </div>
-      <div class="card">
-        <h3>Gesicht</h3>
-        <div id="labFace"></div>
-      </div>
-    </div>
+  <div class="tools" id="tools">
+    <span class="lbl">Gesicht</span>
+    <div class="seg" id="meshSeg"><button data-v="aus">Aus</button><button data-v="punkte">Punkte</button><button data-v="netz">Netz</button><button data-v="konturen">Konturen</button></div>
+    <button class="tg" data-k="hands">Hände</button>
+    <button class="tg" data-k="names">Namen</button>
+    <button class="tg" data-k="objects">Objekte</button>
+    <button class="tg" data-k="video">Video</button>
+    <button class="tg" data-k="mirror">Spiegeln</button>
+  </div>
+</section>
 
-    <!-- EFFEKTE -->
-    <div class="panel" data-p="fx">
-      <div class="card">
-        <h3>Effekte an- und ausschalten</h3>
-        <div class="toggles" id="fxToggles"></div>
-      </div>
-      <div class="card">
-        <h3>So geht's</h3>
-        <ul class="help">
-          <li><b>Partikel</b> – bewege deine Finger</li>
-          <li><b>Luftmalen</b> – Daumen und Zeigefinger zusammen = malen</li>
-          <li><b>Brille</b> – schau in die Kamera</li>
-          <li><b>Feuer</b> – Mund weit aufmachen</li>
-          <li><b>Konfetti</b> – beide Hände hoch</li>
-        </ul>
-      </div>
-      <button class="sec" id="clearDraw">Zeichnung löschen</button>
-    </div>
+<aside>
+  <!-- LIVE -->
+  <div class="panel on" data-p="live">
+    <div class="card"><h3>Erkannt</h3><div class="chips" id="chips"></div></div>
+    <div class="card"><h3>Gesichter im Bild <small id="faceCount"></small></h3><div id="liveFaces" class="mute">Kein Gesicht im Bild</div></div>
+    <div class="card"><h3>Hände</h3><div id="liveHands" class="mute">Keine Hand im Bild</div></div>
+    <div class="card" id="liveObjCard" hidden><h3>Objekte</h3><div id="liveObj" class="mute">Nichts erkannt</div></div>
+  </div>
 
-    <!-- SPIEL -->
-    <div class="panel" data-p="game">
-      <div class="card">
-        <h3>Kugelfänger</h3>
-        <div class="score">
-          <div><b id="gScore">0</b><span>Punkte</span></div>
-          <div><b id="gLives">3</b><span>Leben</span></div>
-          <div><b id="gTime">60</b><span>Sekunden</span></div>
-        </div>
-      </div>
-      <div class="card">
-        <h3>Regeln</h3>
-        <ul class="help">
-          <li>Fang die <b style="color:#ffd34d">goldenen</b> Kugeln mit den Händen: +1</li>
-          <li><b style="color:var(--acc)">Blaue</b> sind selten: +3</li>
-          <li><b style="color:var(--hot)">Rote Bomben</b> nicht berühren!</li>
-          <li>Start per Knopf oder <b>Daumen hoch</b></li>
-        </ul>
-      </div>
-      <div class="card kpi"><span style="color:var(--mute)">Rekord</span><b id="gBest">0</b></div>
-      <button class="big" id="gStart" style="width:100%">Spiel starten</button>
+  <!-- GESICHTER -->
+  <div class="panel" data-p="faces">
+    <div class="card">
+      <label class="sw"><span>Neue Gesichter automatisch merken<small>Jedes neue Gesicht wird mit Foto gespeichert</small></span><input type="checkbox" id="autoRem"></label>
+      <div class="mute" id="recState" style="margin-top:8px">Wiedererkennung lädt …</div>
     </div>
+    <div class="card"><h3>Gemerkte Gesichter <small id="peopleCount"></small></h3>
+      <div class="mute" style="margin:-6px 0 10px">Vertraut = kein Alarm · Alarm = löst Alarm aus</div>
+      <div id="people"></div>
+    </div>
+    <button class="btn2" id="clearPeople">Alle Gesichter löschen</button>
+  </div>
 
-    <!-- STEUERUNG -->
-    <div class="panel" data-p="ctrl">
-      <div class="card">
-        <h3>Lautstärke · Daumen + Zeigefinger spreizen (L-Geste)</h3>
-        <div class="vol"><div class="meter"><i id="cVolBar"></i></div><b id="cVol">50</b></div>
-      </div>
-      <div class="card">
-        <h3>Szene · Hand nach links/rechts wischen</h3>
-        <div class="scenes" id="cScenes"></div>
-        <div style="margin-top:8px;font-weight:700" id="cSceneName">Normal</div>
-      </div>
-      <div class="card kpi"><div><h3 style="margin:0">Likes · Daumen hoch</h3></div><b id="cLikes">0</b></div>
-      <div class="card kpi"><div><h3 style="margin:0">Finger gezählt</h3></div><b id="cFingers">0</b></div>
-      <button class="sec" id="cMusic">Musik starten</button>
-      <div style="color:var(--mute);font-size:13px;text-align:center">Faust = Musik Pause / weiter</div>
+  <!-- TRAINING -->
+  <div class="panel" data-p="train">
+    <div class="card">
+      <h3>So funktioniert's</h3>
+      <ul class="help">
+        <li>Lege mindestens <b>zwei Klassen</b> an, z. B. „Kopfhörer“ und „Ohne“.</li>
+        <li>Halte den Aufnahme-Knopf gedrückt und zeig der Kamera passende Beispiele (20–40 pro Klasse).</li>
+        <li>Danach erkennt die Seite das live – und kann einen Alarm auslösen.</li>
+      </ul>
     </div>
-  </aside>
+    <div class="card">
+      <h3>Klassen <span><select id="area"><option value="kopf">Bereich: Kopf</option><option value="bild">Bereich: ganzes Bild</option></select></span></h3>
+      <div id="classes"></div>
+      <div class="add"><input type="text" id="newCls" placeholder="Neue Klasse, z. B. Maske" maxlength="30"><button class="btn sm" id="addCls">Hinzufügen</button></div>
+    </div>
+    <div class="card"><h3>Live-Ergebnis</h3><div id="pred" class="mute">Mindestens zwei Klassen mit Beispielen nötig</div></div>
+  </div>
+
+  <!-- ALARME -->
+  <div class="panel" data-p="alarm">
+    <div class="card">
+      <label class="sw" id="armSw"><span><b>Alarmanlage scharf</b><small>Nur wenn an, werden Alarme ausgelöst</small></span><input type="checkbox" id="armed"></label>
+    </div>
+    <div class="card"><h3>Alarm auslösen, wenn …</h3>
+      <label class="sw"><span>ein Gesicht mit Markierung „Alarm“ erkannt wird</span><input type="checkbox" data-r="known"></label>
+      <label class="sw"><span>ein nicht vertrautes Gesicht auftaucht<small>Alle Gesichter, die nicht „Vertraut“ sind</small></span><input type="checkbox" data-r="unknown"></label>
+      <label class="sw"><span>ein Gesicht verdeckt ist<small>Maske oder Schal – geschätzt über die Farben im Gesicht</small></span><input type="checkbox" data-r="masked"></label>
+      <label class="sw"><span>eigene Erkennung meldet<br><select id="ruleCls"></select></span><input type="checkbox" data-r="custom"></label>
+      <label class="sw"><span>ein Objekt erkannt wird<br><select id="ruleObj"></select></span><input type="checkbox" data-r="object"></label>
+      <label class="sw"><span>eine bestimmte Geste gemacht wird<br><select id="ruleGest"><option>Daumen hoch</option><option>Peace</option><option>Faust</option><option>Hand offen</option><option>Zeigefinger</option></select></span><input type="checkbox" data-r="gesture"></label>
+    </div>
+    <div class="card"><h3>Ton</h3>
+      <div class="sw"><span>Signal</span><select id="sound"><option value="sirene">Sirene</option><option value="gong">Gong</option><option value="piep">Piepen</option></select></div>
+      <div class="sw"><span>Pause zwischen Alarmen</span><select id="pause"><option value="5">5 Sekunden</option><option value="10">10 Sekunden</option><option value="30">30 Sekunden</option><option value="60">1 Minute</option></select></div>
+      <div class="sw" style="display:block"><span>Lautstärke</span><input type="range" id="vol" min="0" max="100"></div>
+      <button class="btn2" id="testSound" style="width:100%;margin-top:6px">Ton testen</button>
+    </div>
+    <div class="card"><h3>Verlauf <button class="btn2 sm" id="clearLog">Leeren</button></h3><div id="log" class="mute">Noch keine Alarme</div></div>
+  </div>
+
+  <!-- EXTRAS -->
+  <div class="panel" data-p="extra">
+    <div class="seg" id="subSeg" style="align-self:flex-start"><button data-s="fx" class="on">Effekte</button><button data-s="game">Spiel</button><button data-s="ctrl">Steuerung</button></div>
+    <div class="card" data-sub="fx"><h3>Effekte</h3><div class="chips" id="fxToggles"></div>
+      <ul class="help" style="margin-top:12px"><li><b>Luftmalen:</b> Daumen und Zeigefinger zusammen</li><li><b>Feuer:</b> Mund weit auf</li><li><b>Konfetti:</b> beide Hände hoch</li></ul>
+      <button class="btn2 sm" id="clearDraw" style="margin-top:12px">Zeichnung löschen</button></div>
+    <div class="card" data-sub="game" hidden><h3>Kugelfänger <small>Rekord <b id="gBest">0</b></small></h3>
+      <div class="score"><div><b id="gScore">0</b><span>Punkte</span></div><div><b id="gLives">3</b><span>Leben</span></div><div><b id="gTime">60</b><span>Sekunden</span></div></div>
+      <ul class="help" style="margin-top:12px"><li>Goldene Kugeln: +1, blaue: +3</li><li>Rote Kugeln nicht berühren</li><li>Start per Knopf oder Daumen hoch</li></ul>
+      <button class="btn" id="gStart" style="width:100%;margin-top:12px">Spiel starten</button></div>
+    <div class="card" data-sub="ctrl" hidden><h3>Steuerung</h3>
+      <div class="bar"><span>Lautstärke</span><div><i id="cVolBar"></i></div><em id="cVol">50</em></div>
+      <div class="mute" style="margin:4px 0 12px">Daumen und Zeigefinger spreizen</div>
+      <div class="scenes" id="cScenes"></div><div style="margin:8px 0 12px"><b id="cSceneName">Normal</b> <span class="mute">· Hand wischen</span></div>
+      <div class="row"><span>Likes (Daumen hoch)</span><b id="cLikes">0</b></div>
+      <div class="row"><span>Finger gezählt</span><b id="cFingers">0</b></div>
+      <button class="btn2" id="cMusic" style="width:100%;margin-top:10px">Musik starten</button></div>
+  </div>
+</aside>
 </main>
-
-<video id="vid" playsinline muted style="display:none"></video>
 
 <div id="phoneUI">
   <video id="pv" playsinline muted autoplay></video>
   <div class="pbar">
-    <div id="pStatus">Tippe auf Verbinden, um dein Handy als Kamera zu nutzen</div>
-    <div class="row">
-      <button class="big" id="pGo">Verbinden</button>
-      <button class="ghost" id="pFlip">Kamera drehen</button>
-    </div>
+    <div id="pStatus">Tippe auf Verbinden, um dieses Gerät als Kamera zu nutzen</div>
+    <div class="btns"><button class="btn" id="pGo">Verbinden</button><button class="btn2" id="pFlip">Kamera drehen</button></div>
   </div>
 </div>
 
 <script type="module">
-import { FilesetResolver, HandLandmarker, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+import { FilesetResolver, HandLandmarker, FaceLandmarker, ObjectDetector, ImageEmbedder } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
-const $ = s => document.querySelector(s);
-const cv = $('#cv'), ctx = cv.getContext('2d'), video = $('#vid');
-let W = 1280, H = 720, mode = 'lab', handLM, faceLM, frame = 0;
-let hands = [], face = null;
-
-/* ---------- Tabs ---------- */
-$('#tabs').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  mode = b.dataset.m;
-  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.p === mode));
-});
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const cv = $('#cv'), ctx = cv.getContext('2d', {desynchronized:true}), video = $('#vid');
+let W = 1280, H = 720, tab = 'live', sub = 'fx', frame = 0;
+let hands = [], faces = [], face = null, objects = [], recog = [], custom = null;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ toast('Speicher voll – bitte alte Gesichter löschen'); return false; } }
+};
+const S = Object.assign({mesh:'netz', hands:true, names:true, objects:false, video:true, mirror:true, autoRem:true, armed:false,
+  rules:{known:true, unknown:false, masked:false, custom:false, object:false, gesture:false},
+  ruleCls:'', ruleObj:'person', ruleGest:'Daumen hoch', sound:'sirene', pause:10, vol:70, area:'kopf'}, store.get('gestik-s', {}));
+const saveS = () => store.set('gestik-s', S);
+let mirror = S.mirror;
 
 let toastT;
-function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'),1400); }
+function toast(t){ const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 1800); }
+function setPill(t, cls=''){ $('#pill').className = 'pill ' + cls; $('#pill span').textContent = t; }
+const pillState = () => S.armed ? setPill('Alarmanlage scharf', 'armed') : setPill(coreReady ? 'Live' : 'KI lädt …', coreReady ? 'live' : '');
 
-/* ---------- Start ---------- */
-const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
-const HAND_M = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-const FACE_M = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+/* ---------- Tabs & Werkzeuge ---------- */
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t;
+  $$('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.panel').forEach(p => p.classList.toggle('on', p.dataset.p === tab));
+  if (tab === 'faces') renderPeople(); if (tab === 'train') renderClasses(); if (tab === 'alarm') renderLog();
+});
+$('#subSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; sub = b.dataset.s;
+  $$('#subSeg button').forEach(x => x.classList.toggle('on', x === b));
+  $$('[data-sub]').forEach(c => c.hidden = c.dataset.sub !== sub);
+});
+function renderTools(){
+  $$('#meshSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === S.mesh));
+  $$('#tools .tg').forEach(b => b.classList.toggle('on', !!S[b.dataset.k]));
+  $('#liveObjCard').hidden = !S.objects;
+}
+$('#meshSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.mesh = b.dataset.v; saveS(); renderTools(); });
+$$('#tools .tg').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k; S[k] = !S[k]; if (k === 'mirror') mirror = S.mirror; saveS(); renderTools(); }));
+renderTools();
 
-async function make(Cls, fs, opts){
-  try { return await Cls.createFromOptions(fs,{...opts,baseOptions:{...opts.baseOptions,delegate:'GPU'}}); }
-  catch(e){ return await Cls.createFromOptions(fs,{...opts,baseOptions:{...opts.baseOptions,delegate:'CPU'}}); }
+/* ---------- Modelle ---------- */
+const V = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MP = "https://storage.googleapis.com/mediapipe-models/";
+let fs, handLM, faceLM, objDet, embedder, coreReady = false, coreLoading = false, recReady = false;
+async function make(Cls, o){
+  try { return await Cls.createFromOptions(fs, {...o, baseOptions:{...o.baseOptions, delegate:'GPU'}}); }
+  catch(e){ return await Cls.createFromOptions(fs, {...o, baseOptions:{...o.baseOptions, delegate:'CPU'}}); }
+}
+async function loadCore(){
+  if (coreLoading) return; coreLoading = true; setPill('KI lädt …');
+  fs = await FilesetResolver.forVisionTasks(V + '/wasm');
+  handLM = await make(HandLandmarker, {baseOptions:{modelAssetPath:MP+'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'}, runningMode:'VIDEO', numHands:2, minHandDetectionConfidence:.6, minTrackingConfidence:.5});
+  faceLM = await make(FaceLandmarker, {baseOptions:{modelAssetPath:MP+'face_landmarker/face_landmarker/float16/1/face_landmarker.task'}, runningMode:'VIDEO', numFaces:4, outputFaceBlendshapes:true, outputFacialTransformationMatrixes:true});
+  coreReady = true; pillState();
+  try { objDet = await make(ObjectDetector, {baseOptions:{modelAssetPath:MP+'object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite'}, runningMode:'VIDEO', scoreThreshold:.45, maxResults:8}); } catch(e){ console.warn(e); }
+  try { embedder = await make(ImageEmbedder, {baseOptions:{modelAssetPath:MP+'image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite'}, runningMode:'IMAGE', l2Normalize:true}); } catch(e){ console.warn(e); }
+  try {
+    for (let i = 0; i < 50 && !window.faceapi; i++) await new Promise(r => setTimeout(r, 200));
+    const M = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model';
+    await faceapi.nets.tinyFaceDetector.loadFromUri(M);
+    await faceapi.nets.faceLandmark68Net.loadFromUri(M);
+    await faceapi.nets.faceRecognitionNet.loadFromUri(M);
+    recReady = true; $('#recState').textContent = 'Wiedererkennung aktiv';
+  } catch(e){ console.warn(e); $('#recState').textContent = 'Wiedererkennung konnte nicht geladen werden'; }
 }
 
-let loaded = false, running = false, mirror = true, peer;
+/* ---------- Kamera / Handy ---------- */
 const st = $('#status');
-const ICE = {config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'turn:eu-0.turn.peerjs.com:3478',username:'peerjs',credential:'peerjsp'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}};
-const ICE_TXT = {new:'Verbindung startet …',checking:'Verbindung wird aufgebaut …',connected:'Verbunden',completed:'Verbunden',disconnected:'Verbindung unterbrochen',failed:'Verbindung blockiert – Firewall oder Netzwerk lässt das Bild nicht durch',closed:'Verbindung beendet'};
-function watchIce(call, show){ let last=''; const t=setInterval(()=>{ const s=call.peerConnection?.iceConnectionState; if(s && s!==last){ last=s; show(s); } if(s==='closed') clearInterval(t); },400); }
+let running = false, peer;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 function resize(){ W = cv.width = video.videoWidth; H = cv.height = video.videoHeight; }
-async function loadModels(){
-  if (loaded) return;
-  st.textContent = 'KI-Modelle werden geladen …';
-  const fs = await FilesetResolver.forVisionTasks(WASM);
-  handLM = await make(HandLandmarker, fs, {baseOptions:{modelAssetPath:HAND_M},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.6,minTrackingConfidence:.5});
-  st.textContent = 'Gesichtserkennung wird geladen …';
-  faceLM = await make(FaceLandmarker, fs, {baseOptions:{modelAssetPath:FACE_M},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true});
-  loaded = true;
-}
-async function useStream(stream, m){
+async function useStream(stream, label, m){
   if (m !== undefined) mirror = m;
-  if (video.srcObject && video.srcObject !== stream && !video.srcObject._remote) video.srcObject.getTracks().forEach(t => t.stop());
-  video.srcObject = stream; await video.play();
-  for (let i = 0; i < 50 && !video.videoWidth; i++) await new Promise(r => setTimeout(r, 100));
-  resize(); await loadModels();
-  $('#start').style.display = 'none'; $('.stage').classList.remove('boot'); $('#switchCam').hidden = false;
+  const old = video.srcObject;
+  if (old && old !== stream && !old._remote) old.getTracks().forEach(t => t.stop());
+  video.srcObject = stream;
+  await Promise.race([video.play().catch(()=>{}), sleep(2500)]);
+  for (let i = 0; i < 40 && !video.videoWidth; i++) await sleep(100);
+  resize();
+  $('#start').style.display = 'none'; $('#stage').classList.remove('boot');
+  $('#src').hidden = $('#perf').hidden = false; $('#src').textContent = label + ' · wechseln';
   if (!running){ running = true; requestAnimationFrame(loop); }
+  loadCore().catch(e => { console.error(e); toast('KI konnte nicht geladen werden'); });
 }
-
 $('#go').addEventListener('click', async () => {
-  $('#go').disabled = true;
   try {
     st.textContent = 'Kamera wird gestartet …';
-    const stream = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'}});
-    await useStream(stream, true);
-  } catch(err) {
-    st.textContent = err.name === 'NotAllowedError' ? 'Kamera wurde blockiert – bitte oben in der Adressleiste erlauben.' : 'Fehler: ' + (err.message || err);
+    const s = await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30}, facingMode:'user'}});
+    await useStream(s, 'PC-Kamera', S.mirror);
+  } catch(err){
+    st.textContent = err.name === 'NotAllowedError' ? 'Kamera blockiert – in der Adressleiste erlauben oder in den Windows-Kamera-Einstellungen freigeben.' : err.name === 'NotReadableError' ? 'Kamera wird von einem anderen Programm benutzt oder vom Virenschutz blockiert.' : 'Fehler: ' + (err.message || err);
   }
-  $('#go').disabled = false;
 });
+$('#src').addEventListener('click', () => { $('#start').style.display = 'grid'; $('#stage').classList.add('boot'); st.textContent = ''; });
 
-$('#switchCam').addEventListener('click', () => { $('#start').style.display = 'grid'; $('.stage').classList.add('boot'); st.textContent = ''; });
+const ICE = {config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'turn:eu-0.turn.peerjs.com:3478',username:'peerjs',credential:'peerjsp'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}};
+const ICE_TXT = {new:'Verbindung startet …', checking:'Verbindung wird aufgebaut …', connected:'Verbunden', completed:'Verbunden', disconnected:'Verbindung unterbrochen', failed:'Verbindung blockiert – Firewall oder Netzwerk lässt das Bild nicht durch', closed:'Verbindung beendet'};
+function watchIce(call, show){ let last = ''; const t = setInterval(() => { const s = call.peerConnection?.iceConnectionState; if (s && s !== last){ last = s; show(s); } if (s === 'closed') clearInterval(t); }, 400); }
 
 $('#phoneBtn').addEventListener('click', () => {
-  if (location.protocol !== 'https:'){ st.textContent = 'Handy als Kamera geht nur, wenn die Seite online ist (z. B. über GitHub Pages).'; return; }
+  if (location.protocol !== 'https:'){ st.textContent = 'Handy als Kamera geht nur über die Online-Version der Seite.'; return; }
   if (peer && peer.id && !peer.destroyed){ $('#qrBox').style.display = 'block'; return; }
   st.textContent = 'Verbindung wird vorbereitet …';
   peer = new Peer(ICE);
   peer.on('open', id => {
-    const url = location.href.split('#')[0] + '#phone-' + id;
-    const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
-    $('#start').classList.add('qr'); $('#qrBox').innerHTML = qr.createSvgTag({cellSize:6, margin:2, scalable:true});
-    $('#qrBox').style.display = 'block';
-    st.textContent = 'Scanne den Code mit der Handy-Kamera. Beide Geräte am besten im selben WLAN.';
+    const qr = qrcode(0, 'M'); qr.addData(location.href.split('#')[0].split('?')[0] + '#phone-' + id); qr.make();
+    $('#start').classList.add('qr'); $('#qrBox').innerHTML = qr.createSvgTag({cellSize:6, margin:2, scalable:true}); $('#qrBox').style.display = 'block';
+    st.textContent = 'Scanne den Code mit dem Handy oder Tablet.';
   });
-  peer.on('connection', conn => conn.on('data', d => { if (d && d.facing) mirror = d.facing === 'user'; }));
+  peer.on('connection', c => c.on('data', d => { if (d && d.facing) mirror = d.facing === 'user'; }));
   peer.on('call', call => {
-    call.answer(); toast('Handy meldet sich …'); st.textContent = 'Handy meldet sich …';
-    watchIce(call, s => { st.textContent = 'Handy: ' + ICE_TXT[s]; if (s==='failed') toast('Verbindung blockiert'); });
-    call.on('stream', s => { s._remote = true; st.textContent = 'Handy verbunden – lade …'; useStream(s).then(() => toast('Handy verbunden')); });
+    call.answer(); st.textContent = 'Gerät meldet sich …';
+    watchIce(call, s => { st.textContent = ICE_TXT[s]; if (s === 'failed') toast('Verbindung blockiert'); });
+    call.on('stream', s => { s._remote = true; useStream(s, 'Handy-Kamera').then(() => toast('Handy verbunden')); });
     call.on('close', () => toast('Handy getrennt'));
   });
   peer.on('error', e => st.textContent = 'Verbindungsfehler: ' + e.type);
 });
 
-/* ---------- Handy-Modus (Sender) ---------- */
 if (location.hash.startsWith('#phone-')){
   document.body.classList.add('phone');
   const hostId = location.hash.slice(7), pv = $('#pv'), ps = $('#pStatus');
   let facing = 'user', stream, call, conn, pp;
   async function cam(){
     stream?.getTracks().forEach(t => t.stop());
-    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:720}},audio:false});
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing, width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30}}, audio:false});
     pv.srcObject = stream; pv.style.transform = facing === 'user' ? 'scaleX(-1)' : '';
   }
   $('#pGo').addEventListener('click', async () => {
     try {
       ps.textContent = 'Kamera wird gestartet …'; await cam();
       try { await navigator.wakeLock?.request('screen'); } catch(e){}
-      ps.textContent = 'Verbinde mit dem PC …';
+      ps.textContent = 'Verbinde mit dem PC …'; $('#pGo').disabled = true;
       pp = new Peer(ICE);
       pp.on('open', () => {
         conn = pp.connect(hostId); conn.on('open', () => conn.send({facing}));
         call = pp.call(hostId, stream);
-        $('#pGo').disabled = true; ps.textContent = 'Warte auf den PC …';
-        watchIce(call, s => { ps.textContent = (s==='connected'||s==='completed') ? 'Verbunden – schau jetzt auf deinen PC' : ICE_TXT[s]; $('#pGo').textContent = (s==='connected'||s==='completed') ? 'Verbunden' : 'Verbinde …'; if (s==='failed'){ $('#pGo').disabled=false; $('#pGo').textContent='Nochmal versuchen'; } });
+        watchIce(call, s => {
+          const ok = s === 'connected' || s === 'completed';
+          ps.textContent = ok ? 'Verbunden – das Bild läuft jetzt am PC' : ICE_TXT[s];
+          $('#pGo').textContent = ok ? 'Verbunden' : 'Verbinde …';
+          if (s === 'failed'){ $('#pGo').disabled = false; $('#pGo').textContent = 'Nochmal versuchen'; }
+        });
       });
-      pp.on('error', e => ps.textContent = 'Fehler: ' + e.type + ' – QR-Code neu scannen');
+      pp.on('error', e => { ps.textContent = 'Fehler: ' + e.type + ' – QR-Code neu scannen'; $('#pGo').disabled = false; });
     } catch(err){ ps.textContent = err.name === 'NotAllowedError' ? 'Kamera wurde nicht erlaubt.' : 'Fehler: ' + (err.message || err); }
   });
   $('#pFlip').addEventListener('click', async () => {
@@ -352,19 +436,22 @@ if (location.hash.startsWith('#phone-')){
 }
 
 /* ---------- Analyse ---------- */
-const CON = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const HC = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 const TIPS = [4,8,12,16,20];
 const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
 const px = l => ({x:(mirror ? 1-l.x : l.x)*W, y:l.y*H});
-
-function analyze(l, label){
+const sm = new Map();
+function smooth(key, l){
+  const p = sm.get(key); let o;
+  if (p && p.length === l.length) o = l.map((q,i) => { const a = p[i], k = Math.min(1, .3 + Math.hypot(q.x-a.x, q.y-a.y)*28); return {x:a.x+(q.x-a.x)*k, y:a.y+(q.y-a.y)*k, z:q.z}; });
+  else o = l.map(q => ({x:q.x, y:q.y, z:q.z}));
+  sm.set(key, o); return o;
+}
+function analyze(l, lab){
   const w = l[0], size = dist(l[0], l[9]);
   const ext = [6,10,14,18].map((pip,i) => dist(l[[8,12,16,20][i]], w) > dist(l[pip], w) * 1.12);
   const thumb = dist(l[4], l[17]) > dist(l[3], l[17]) * 1.05 && dist(l[4], l[5]) > size * .45;
-  const f = [thumb, ...ext];
-  const count = f.filter(Boolean).length;
-  const pinchR = dist(l[4], l[8]) / size;
-  const pinch = pinchR < .3;
+  const f = [thumb, ...ext], count = f.filter(Boolean).length, pinchR = dist(l[4], l[8]) / size, pinch = pinchR < .3;
   let g;
   if (pinch && ext[1] && ext[2] && ext[3]) g = 'OK-Zeichen';
   else if (pinch) g = 'Pinch';
@@ -377,317 +464,433 @@ function analyze(l, label){
   else if (ext[0] && count === 1) g = 'Zeigefinger';
   else if (thumb && ext[0] && count === 2) g = 'L-Geste';
   else g = count + ' Finger';
-  return {l, p:l.map(px), f, count, pinch, pinchR, size, g,
-    side: label === 'Left' ? 'Rechts' : 'Links',
-    raised: l[0].y < .55 && l[12].y < .35};
+  return {l, p:l.map(px), f, count, pinch, pinchR, size, g, side: lab === 'Left' ? 'Rechts' : 'Links', raised: l[0].y < .55 && l[12].y < .35};
+}
+const bsPrev = {}, maskSc = {};
+function analyzeFace(l, cats, m, i){
+  const raw = {}; (cats || []).forEach(c => raw[c.categoryName] = c.score);
+  const prev = bsPrev[i] || {}, bs = {};
+  for (const k in raw) bs[k] = (prev[k] ?? raw[k]) * .5 + raw[k] * .5;
+  bsPrev[i] = bs;
+  const P = l.map(px); let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
+  for (const q of P){ if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
+  const g = k => bs[k] || 0, av = (a,b) => (g(a)+g(b))/2;
+  const sc = {'Fröhlich':av('mouthSmileLeft','mouthSmileRight'), 'Überrascht':g('jawOpen')*.4+g('browInnerUp')*.3+av('eyeWideLeft','eyeWideRight')*.6, 'Verärgert':av('browDownLeft','browDownRight')*1.1, 'Traurig':av('mouthFrownLeft','mouthFrownRight')*1.4+g('browInnerUp')*.2, 'Kussmund':g('mouthPucker')*.9};
+  let emo = 'Neutral', mx = .35; for (const k in sc) if (sc[k] > mx){ mx = sc[k]; emo = k; }
+  let yaw = 0, pitch = 0, roll = 0;
+  if (m){ yaw = Math.asin(Math.max(-1, Math.min(1, -m[2]))) * 57.3; pitch = Math.atan2(m[6], m[10]) * 57.3; roll = Math.atan2(m[1], m[0]) * 57.3; if (mirror){ yaw = -yaw; roll = -roll; } }
+  const a = P[33], b = P[263];
+  return {i, l, P, p:k => P[k], box:{x0,y0,x1,y1}, bs, emo, yaw, pitch, roll, tilt:Math.atan2(b.y-a.y, b.x-a.x),
+    jaw:g('jawOpen'), smile:av('mouthSmileLeft','mouthSmileRight'), blinkL:g('eyeBlinkRight'), blinkR:g('eyeBlinkLeft'),
+    masked:(maskSc[i] || 0) > .6, person:null};
 }
 
-function analyzeFace(l, bsList){
-  const bs = {}; (bsList || []).forEach(c => bs[c.categoryName] = c.score);
-  const a = px(l[33]), b = px(l[263]);
-  const tilt = Math.atan2(b.y - a.y, b.x - a.x);
-  const nose = l[1].x, lc = l[234].x, rc = l[454].x;
-  const turn = ((nose - lc) / (rc - lc) - .5) * -2;
-  return {l, p:i => px(l[i]), bs, tilt, turn,
-    jaw: bs.jawOpen || 0, smile: ((bs.mouthSmileLeft||0)+(bs.mouthSmileRight||0))/2,
-    blinkL: bs.eyeBlinkRight || 0, blinkR: bs.eyeBlinkLeft || 0, brow: bs.browInnerUp || 0};
+/* ---------- Gesichter merken (Wiedererkennung) ---------- */
+let people = store.get('gestik-people', []), peopleDirty = false, recBusy = false;
+$('#autoRem').checked = S.autoRem;
+$('#autoRem').addEventListener('change', e => { S.autoRem = e.target.checked; saveS(); });
+const euclid = (a,b) => { let s = 0; for (let i = 0; i < a.length; i++){ const d = a[i]-b[i]; s += d*d; } return Math.sqrt(s); };
+const r3 = a => Array.from(a, v => Math.round(v*1000)/1000);
+function cropFace(b, size=112){
+  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
+  const s = Math.max(b.width, b.height) * 1.5, cx = b.x + b.width/2, cy = b.y + b.height/2;
+  if (mirror){ x.translate(size, 0); x.scale(-1, 1); }
+  x.drawImage(video, cx-s/2, cy-s/2, s, s, 0, 0, size, size);
+  return c.toDataURL('image/jpeg', .8);
+}
+async function runRecognition(){
+  recBusy = true;
+  try {
+    const dets = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({inputSize:320, scoreThreshold:.5})).withFaceLandmarks().withFaceDescriptors();
+    const now = Date.now(), out = [];
+    for (const d of dets){
+      const b = d.detection.box, desc = d.descriptor;
+      let best = null, bd = 9;
+      for (const p of people) for (const q of p.d){ const dd = euclid(desc, q); if (dd < bd){ bd = dd; best = p; } }
+      let p = null;
+      if (best && bd < .5){
+        p = best; if (now - p.last > 4000) p.n++; p.last = now;
+        if (bd > .3 && p.d.length < 6) p.d.push(r3(desc));
+        if (b.width > (p.bw || 0) * 1.3 && b.width > 90){ p.thumb = cropFace(b); p.bw = b.width; }
+        peopleDirty = true;
+      } else if (S.autoRem && b.width > 60 && d.detection.score > .6 && people.length < 80){
+        p = {id:'p' + now + Math.random().toString(36).slice(2,6), name:'Person ' + (people.length + 1), d:[r3(desc)], thumb:cropFace(b), bw:b.width, first:now, last:now, n:1, mode:'neutral'};
+        people.unshift(p); peopleDirty = true; if (tab === 'faces') renderPeople();
+      }
+      out.push({b, p});
+      if (p && p.mode === 'alarm') fireAlarm('known', 'Gesicht erkannt: ' + p.name, p.id);
+      else if (!p || p.mode !== 'trusted') fireAlarm('unknown', 'Nicht vertrautes Gesicht' + (p ? ': ' + p.name : ''), p ? p.id : '');
+    }
+    recog = out;
+  } catch(e){ console.warn(e); }
+  recBusy = false;
+}
+setInterval(() => { if (peopleDirty){ peopleDirty = false; store.set('gestik-people', people); if (tab === 'faces') renderPeople(); } }, 4000);
+const ago = t => { const s = (Date.now() - t) / 1000; return s < 10 ? 'gerade eben' : s < 3600 ? 'vor ' + Math.max(1, Math.round(s/60)) + ' Min.' : s < 86400 ? 'vor ' + Math.round(s/3600) + ' Std.' : new Date(t).toLocaleDateString('de-DE'); };
+function renderPeople(){
+  $('#peopleCount').textContent = people.length ? people.length + ' gespeichert' : '';
+  $('#people').innerHTML = people.length ? people.map(p => `
+    <div class="face" data-id="${esc(p.id)}"><img src="${esc(p.thumb)}" alt="">
+      <div><input value="${esc(p.name)}" maxlength="30" aria-label="Name">
+      <div class="meta">${p.n}× gesehen · zuletzt ${ago(p.last)}</div>
+      <div class="modes">${[['trusted','Vertraut'],['neutral','Neutral'],['alarm','Alarm']].map(([k,t]) => `<button data-m="${k}" class="${k} ${p.mode===k?'on':''}">${t}</button>`).join('')}<button class="del" data-del title="Löschen">Löschen</button></div></div>
+    </div>`).join('') : '<div class="mute">Noch keine Gesichter gemerkt. Sobald jemand in die Kamera schaut, erscheint er hier.</div>';
+}
+$('#people').addEventListener('click', e => {
+  const row = e.target.closest('.face'); if (!row) return; const p = people.find(x => x.id === row.dataset.id); if (!p) return;
+  const m = e.target.closest('[data-m]');
+  if (m){ p.mode = m.dataset.m; }
+  else if (e.target.closest('[data-del]')){ people = people.filter(x => x !== p); }
+  else return;
+  store.set('gestik-people', people); renderPeople();
+});
+$('#people').addEventListener('change', e => {
+  const row = e.target.closest('.face'); const p = row && people.find(x => x.id === row.dataset.id);
+  if (p){ p.name = e.target.value.trim() || p.name; store.set('gestik-people', people); }
+});
+$('#clearPeople').addEventListener('click', () => { if (!people.length) return; people = []; store.set('gestik-people', people); renderPeople(); toast('Alle Gesichter gelöscht'); });
+
+/* ---------- Verdeckt-Schätzung ---------- */
+const mc = document.createElement('canvas'); mc.width = 160; mc.height = 90; const mctx = mc.getContext('2d', {willReadFrequently:true});
+function maskCheck(){
+  if (!faces.length) return;
+  mctx.drawImage(video, 0, 0, 160, 90); const d = mctx.getImageData(0, 0, 160, 90).data;
+  for (const f of faces){
+    const avg = ids => { let r = 0, g = 0, b = 0, n = 0;
+      for (const id of ids){ const q = f.l[id], X = Math.round(q.x*159), Y = Math.round(q.y*89);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++){ const xx = Math.min(159, Math.max(0, X+dx)), yy = Math.min(89, Math.max(0, Y+dy)), o = (yy*160+xx)*4; r += d[o]; g += d[o+1]; b += d[o+2]; n++; } }
+      return [r/n, g/n, b/n]; };
+    const up = avg([10,151,9,108,337]), lo = avg([152,199,200,18,175]);
+    const su = up[0]+up[1]+up[2]+1, sl = lo[0]+lo[1]+lo[2]+1;
+    const chroma = Math.hypot(up[0]/su - lo[0]/sl, up[1]/su - lo[1]/sl), bright = sl/su;
+    const hit = chroma > .05 || bright < .5 || bright > 1.7 ? 1 : 0;
+    maskSc[f.i] = (maskSc[f.i] || 0) * .6 + hit * .4;
+    if (maskSc[f.i] > .6) fireAlarm('masked', 'Verdecktes Gesicht erkannt', 'm' + f.i);
+  }
 }
 
-/* ---------- Partikel ---------- */
+/* ---------- Eigene Erkennung ---------- */
+let classes = store.get('gestik-classes', []), capturing = null, lastCap = 0;
+$('#area').value = S.area; $('#area').addEventListener('change', e => { S.area = e.target.value; saveS(); });
+function roi(){
+  if (S.area !== 'kopf' || !faces.length) return undefined;
+  let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const q of faces[0].l){ x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+  const cx = (x0+x1)/2, cy = (y0+y1)/2 - (y1-y0)*.12, w = (x1-x0)*1.9, h = (y1-y0)*1.9, c = v => Math.max(0, Math.min(1, v));
+  return {regionOfInterest:{left:c(cx-w/2), top:c(cy-h/2), right:c(cx+w/2), bottom:c(cy+h/2)}};
+}
+function embed(){ try { return embedder.embed(video, roi()).embeddings[0].floatEmbedding; } catch(e){ console.warn(e); return null; } }
+function renderClasses(){
+  $('#classes').innerHTML = classes.length ? classes.map(c => `<div class="cls" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><span class="mute">${c.s.length}</span><button class="btn2 sm rec">Halten = aufnehmen</button><button class="btn2 sm" data-del>Löschen</button></div>`).join('') : '<div class="mute">Noch keine Klassen</div>';
+  const opts = classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+  $('#ruleCls').innerHTML = opts || '<option value="">Erst Klassen anlegen</option>'; $('#ruleCls').value = S.ruleCls;
+}
+$('#addCls').addEventListener('click', () => { const n = $('#newCls').value.trim(); if (!n) return; classes.push({id:'c' + Date.now(), name:n, s:[]}); $('#newCls').value = ''; store.set('gestik-classes', classes); renderClasses(); });
+$('#newCls').addEventListener('keydown', e => { if (e.key === 'Enter') $('#addCls').click(); });
+$('#classes').addEventListener('click', e => {
+  const row = e.target.closest('.cls'); if (!row || !e.target.closest('[data-del]')) return;
+  classes = classes.filter(c => c.id !== row.dataset.id); store.set('gestik-classes', classes); renderClasses();
+});
+const stopCap = () => { if (!capturing) return; capturing = null; $$('.rec').forEach(b => b.classList.remove('on')); store.set('gestik-classes', classes); renderClasses(); };
+$('#classes').addEventListener('pointerdown', e => {
+  const b = e.target.closest('.rec'); if (!b) return;
+  if (!embedder){ toast('Erkennung lädt noch …'); return; }
+  capturing = classes.find(c => c.id === b.closest('.cls').dataset.id); b.classList.add('on'); b.setPointerCapture?.(e.pointerId);
+});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev => $('#classes').addEventListener(ev, stopCap));
+function capture(){
+  if (capturing.s.length >= 80){ toast('Maximal 80 Beispiele pro Klasse'); stopCap(); return; }
+  const e = embed(); if (e){ capturing.s.push(r3(e)); const row = $(`.cls[data-id="${capturing.id}"] .mute`); if (row) row.textContent = capturing.s.length; }
+}
+function predict(){
+  const ready = classes.filter(c => c.s.length >= 3); if (ready.length < 2){ custom = null; return; }
+  const e = embed(); if (!e) return;
+  const sims = []; for (const c of ready) for (const s of c.s){ let d = 0; for (let i = 0; i < e.length; i++) d += e[i]*s[i]; sims.push([d, c]); }
+  sims.sort((a,b) => b[0]-a[0]);
+  const votes = new Map(); let tot = 0;
+  for (const [d, c] of sims.slice(0, 7)){ const w = Math.max(0, d); votes.set(c, (votes.get(c) || 0) + w); tot += w; }
+  const sc = ready.map(c => [c, tot ? (votes.get(c) || 0)/tot : 0]).sort((a,b) => b[1]-a[1]);
+  custom = {c:sc[0][0], conf:sc[0][1], sc};
+  if (custom.conf > .7 && custom.c.id === S.ruleCls) fireAlarm('custom', 'Erkannt: ' + custom.c.name, custom.c.id);
+}
+function renderPred(){
+  if (!custom){ $('#pred').innerHTML = '<span class="mute">Mindestens zwei Klassen mit je 3+ Beispielen nötig</span>'; return; }
+  $('#pred').innerHTML = `<div class="big" style="margin-bottom:10px">${esc(custom.c.name)}</div>` + custom.sc.map(([c,v]) => `<div class="bar"><span>${esc(c.name)}</span><div><i style="width:${v*100}%"></i></div><em>${Math.round(v*100)}</em></div>`).join('');
+}
+renderClasses();
+
+/* ---------- Objekte ---------- */
+const DE = {person:'Person',bicycle:'Fahrrad',car:'Auto',motorcycle:'Motorrad',airplane:'Flugzeug',bus:'Bus',train:'Zug',truck:'LKW',boat:'Boot','traffic light':'Ampel','fire hydrant':'Hydrant','stop sign':'Stoppschild','parking meter':'Parkuhr',bench:'Bank',bird:'Vogel',cat:'Katze',dog:'Hund',horse:'Pferd',sheep:'Schaf',cow:'Kuh',elephant:'Elefant',bear:'Bär',zebra:'Zebra',giraffe:'Giraffe',backpack:'Rucksack',umbrella:'Regenschirm',handbag:'Handtasche',tie:'Krawatte',suitcase:'Koffer',frisbee:'Frisbee',skis:'Ski',snowboard:'Snowboard','sports ball':'Ball',kite:'Drachen','baseball bat':'Schläger','baseball glove':'Handschuh',skateboard:'Skateboard',surfboard:'Surfbrett','tennis racket':'Tennisschläger',bottle:'Flasche','wine glass':'Glas',cup:'Tasse',fork:'Gabel',knife:'Messer',spoon:'Löffel',bowl:'Schüssel',banana:'Banane',apple:'Apfel',sandwich:'Sandwich',orange:'Orange',broccoli:'Brokkoli',carrot:'Karotte','hot dog':'Hotdog',pizza:'Pizza',donut:'Donut',cake:'Kuchen',chair:'Stuhl',couch:'Sofa','potted plant':'Pflanze',bed:'Bett','dining table':'Tisch',toilet:'Toilette',tv:'Fernseher',laptop:'Laptop',mouse:'Maus',remote:'Fernbedienung',keyboard:'Tastatur','cell phone':'Handy',microwave:'Mikrowelle',oven:'Ofen',toaster:'Toaster',sink:'Waschbecken',refrigerator:'Kühlschrank',book:'Buch',clock:'Uhr',vase:'Vase',scissors:'Schere','teddy bear':'Teddybär','hair drier':'Föhn',toothbrush:'Zahnbürste'};
+$('#ruleObj').innerHTML = Object.entries(DE).sort((a,b) => a[1].localeCompare(b[1], 'de')).map(([k,v]) => `<option value="${k}">${v}</option>`).join('');
+
+/* ---------- Alarme ---------- */
+let log = store.get('gestik-log', []), lastAlarm = {}, alarmUntil = 0, mutedUntil = 0, ac, master;
+const audio = () => { if (!ac){ ac = new AudioContext(); master = ac.createGain(); master.connect(ac.destination); } ac.resume(); };
+document.addEventListener('pointerdown', audio, {once:true});
+$('#armed').checked = S.armed;
+$('#armed').addEventListener('change', e => { S.armed = e.target.checked; saveS(); pillState(); toast(S.armed ? 'Alarmanlage scharf' : 'Alarmanlage aus'); });
+$$('[data-r]').forEach(i => { i.checked = !!S.rules[i.dataset.r]; i.addEventListener('change', () => { S.rules[i.dataset.r] = i.checked; saveS(); if (i.dataset.r === 'object' && i.checked) toast('Objekt-Erkennung läuft jetzt mit'); }); });
+['ruleCls','ruleObj','ruleGest','sound','pause','vol'].forEach(k => { const e = $('#' + k); if (S[k] !== undefined && S[k] !== '') e.value = S[k]; e.addEventListener('change', () => { S[k] = e.type === 'range' || k === 'pause' ? +e.value : e.value; saveS(); }); });
+$('#testSound').addEventListener('click', () => { audio(); playSound(); });
+$('#mute').addEventListener('click', () => { mutedUntil = Date.now() + 60000; $('#alarm').classList.remove('show'); toast('Alarme 1 Minute stumm'); });
+$('#clearLog').addEventListener('click', () => { log = []; store.set('gestik-log', log); renderLog(); });
+function playSound(){
+  if (!ac) return; const t = ac.currentTime; master.gain.setValueAtTime(S.vol/100 * .5, t);
+  const tone = (type, f0, f1, start, dur) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t+start); if (f1) o.frequency.linearRampToValueAtTime(f1, t+start+dur); g.gain.setValueAtTime(0, t+start); g.gain.linearRampToValueAtTime(.8, t+start+.02); g.gain.setValueAtTime(.8, t+start+dur-.05); g.gain.linearRampToValueAtTime(0, t+start+dur); o.connect(g); g.connect(master); o.start(t+start); o.stop(t+start+dur+.05); };
+  if (S.sound === 'sirene') for (let i = 0; i < 3; i++){ tone('sawtooth', 650, 1250, i*.8, .4); tone('sawtooth', 1250, 650, i*.8+.4, .4); }
+  else if (S.sound === 'gong'){ tone('sine', 660, 0, 0, 1); tone('sine', 523, 0, .6, 1.4); }
+  else for (let i = 0; i < 4; i++) tone('square', 1000, 0, i*.25, .14);
+}
+function snap(){ const c = document.createElement('canvas'); c.width = 192; c.height = Math.round(192*H/W); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7); }
+function fireAlarm(kind, text, key=''){
+  if (!S.armed || !S.rules[kind] || Date.now() < mutedUntil) return;
+  const now = Date.now(), k = kind + key; if (now - (lastAlarm[k] || 0) < S.pause*1000) return;
+  lastAlarm[k] = now; alarmUntil = performance.now() + 4000;
+  playSound(); $('#alarmTxt').textContent = text; $('#alarm').classList.add('show');
+  clearTimeout(fireAlarm.t); fireAlarm.t = setTimeout(() => $('#alarm').classList.remove('show'), 6000);
+  log.unshift({t:now, text, img:snap()}); log = log.slice(0, 30); store.set('gestik-log', log);
+  if (tab === 'alarm') renderLog();
+}
+function renderLog(){
+  $('#log').innerHTML = log.length ? log.map(e => `<div class="log"><img src="${esc(e.img)}" alt=""><div>${esc(e.text)}<small>${new Date(e.t).toLocaleString('de-DE')}</small></div></div>`).join('') : 'Noch keine Alarme';
+}
+
+/* ---------- Zeichnen ---------- */
+const sc = () => W / 1280;
+function pill(t, x, y, bg='#fff', fg='#111827'){
+  const s = sc(); ctx.font = `600 ${Math.round(14*s)}px Inter, system-ui, sans-serif`;
+  const w = ctx.measureText(t).width + 16*s, h = 24*s;
+  x = Math.max(w/2 + 4, Math.min(W - w/2 - 4, x)); y = Math.max(h/2 + 4, y);
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(x-w/2, y-h/2, w, h, 6*s); ctx.fill();
+  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y + .5);
+}
+function corners(x0, y0, x1, y1, col){
+  const L = Math.min(22*sc(), (x1-x0)/4); ctx.strokeStyle = col; ctx.lineWidth = 2.5*sc(); ctx.beginPath();
+  for (const [x,y,a,b] of [[x0,y0,1,1],[x1,y0,-1,1],[x0,y1,1,-1],[x1,y1,-1,-1]]){ ctx.moveTo(x+a*L, y); ctx.lineTo(x, y); ctx.lineTo(x, y+b*L); }
+  ctx.stroke();
+}
+function conn(P, list){ ctx.beginPath(); for (const c of list){ const a = P[c.start], b = P[c.end]; ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } ctx.stroke(); }
+function drawHand(h, col='#ffffff'){
+  const s = sc(); ctx.lineWidth = 2*s; ctx.strokeStyle = col; ctx.globalAlpha = .85; ctx.lineCap = 'round';
+  ctx.beginPath(); for (const [a,b] of HC){ ctx.moveTo(h.p[a].x, h.p[a].y); ctx.lineTo(h.p[b].x, h.p[b].y); } ctx.stroke(); ctx.globalAlpha = 1;
+  h.p.forEach((q,i) => { const tip = TIPS.indexOf(i); ctx.fillStyle = tip >= 0 ? (h.f[tip] ? '#2563eb' : '#9ca3af') : '#fff'; ctx.beginPath(); ctx.arc(q.x, q.y, (tip >= 0 ? 4.5 : 3)*s, 0, 7); ctx.fill(); });
+}
+function personOf(f){
+  const cx = (f.box.x0+f.box.x1)/2, cy = (f.box.y0+f.box.y1)/2; let best = null, bd = 1e9;
+  for (const r of recog){ const rx = mirror ? W - (r.b.x + r.b.width/2) : r.b.x + r.b.width/2, ry = r.b.y + r.b.height/2, d = Math.hypot(rx-cx, ry-cy); if (d < bd && d < (f.box.x1-f.box.x0)*.6){ bd = d; best = r; } }
+  return best ? best.p : null;
+}
+function drawLive(){
+  const s = sc();
+  for (const f of faces){
+    if (S.mesh === 'punkte'){ ctx.fillStyle = 'rgba(255,255,255,.75)'; for (const q of f.P) ctx.fillRect(q.x-1*s, q.y-1*s, 2*s, 2*s); }
+    else if (S.mesh === 'netz'){ ctx.lineWidth = .8*s; ctx.strokeStyle = 'rgba(255,255,255,.28)'; conn(f.P, FaceLandmarker.FACE_LANDMARKS_TESSELATION); ctx.lineWidth = 1.4*s; ctx.strokeStyle = 'rgba(255,255,255,.85)'; conn(f.P, FaceLandmarker.FACE_LANDMARKS_CONTOURS); }
+    else if (S.mesh === 'konturen'){ ctx.lineWidth = 2*s; ctx.strokeStyle = 'rgba(255,255,255,.9)'; conn(f.P, FaceLandmarker.FACE_LANDMARKS_CONTOURS); }
+    if (S.names){
+      const p = f.person, col = p?.mode === 'alarm' ? '#dc2626' : p?.mode === 'trusted' ? '#16a34a' : '#ffffff';
+      const pad = 10*s; corners(f.box.x0-pad, f.box.y0-pad*2.5, f.box.x1+pad, f.box.y1+pad, col);
+      const name = p ? p.name : recReady ? 'Unbekannt' : 'Gesicht';
+      pill(name + ' · ' + f.emo + (f.masked ? ' · verdeckt' : ''), (f.box.x0+f.box.x1)/2, f.box.y0 - pad*2.5 - 18*s, col === '#ffffff' ? '#fff' : col, col === '#ffffff' ? '#111827' : '#fff');
+    }
+  }
+  if (S.hands) for (const h of hands){ drawHand(h); pill(h.g, h.p[0].x, h.p[0].y + 30*s); }
+  if (S.objects) for (const o of objects){
+    const x0 = mirror ? W - (o.b.originX + o.b.width) : o.b.originX;
+    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2*s; ctx.strokeRect(x0, o.b.originY, o.b.width, o.b.height);
+    pill(`${o.n} ${Math.round(o.sc*100)} %`, x0 + o.b.width/2, o.b.originY + 16*s, '#2563eb', '#fff');
+  }
+}
+
+/* ---------- Extras: Effekte ---------- */
 let parts = [];
-function spawn(x,y,o={}){
-  if (parts.length > 1600) return;
+function spawn(x, y, o={}){
+  if (parts.length > 1200) return;
   const a = o.a ?? Math.random()*Math.PI*2, s = o.s ?? (Math.random()*2+.5);
-  parts.push({x,y,vx:Math.cos(a)*s+(o.vx||0),vy:Math.sin(a)*s+(o.vy||0),life:0,max:o.max||40+Math.random()*30,size:o.size||3+Math.random()*4,hue:o.hue??(frame*2)%360,g:o.g??0,sq:o.sq});
+  parts.push({x, y, vx:Math.cos(a)*s+(o.vx||0), vy:Math.sin(a)*s+(o.vy||0), life:0, max:o.max||40+Math.random()*30, size:o.size||3+Math.random()*3, hue:o.hue ?? (frame*2)%360, g:o.g ?? 0, sq:o.sq});
 }
 function drawParts(){
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
   parts = parts.filter(p => {
     p.life++; p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= .98; p.vy *= .98;
     const k = 1 - p.life/p.max; if (k <= 0) return false;
-    ctx.fillStyle = `hsla(${p.hue},100%,${p.sq?55:62}%,${k})`;
-    if (p.sq){ ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.life*.15); ctx.fillRect(-p.size,-p.size/2,p.size*2,p.size); ctx.restore(); }
-    else { ctx.beginPath(); ctx.arc(p.x,p.y,p.size*k+.5,0,7); ctx.fill(); }
+    ctx.fillStyle = `hsla(${p.hue},85%,60%,${k})`;
+    if (p.sq) ctx.fillRect(p.x-p.size, p.y-p.size/2, p.size*2, p.size); else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size*k+.5, 0, 7); ctx.fill(); }
     return true;
   });
-  ctx.restore();
 }
-
-/* ---------- Zeichnen: Grundlagen ---------- */
-function drawHand(h, col='#4de1ff'){
-  ctx.lineWidth = 3; ctx.strokeStyle = col + 'cc'; ctx.lineCap = 'round';
-  ctx.beginPath(); CON.forEach(([a,b]) => { ctx.moveTo(h.p[a].x,h.p[a].y); ctx.lineTo(h.p[b].x,h.p[b].y); }); ctx.stroke();
-  h.p.forEach((q,i) => {
-    ctx.fillStyle = TIPS.includes(i) ? (h.f[TIPS.indexOf(i)] ? '#5cf2a1' : '#ff6b5a') : '#fff';
-    ctx.beginPath(); ctx.arc(q.x,q.y,TIPS.includes(i)?7:4,0,7); ctx.fill();
-  });
-}
-function label(text, x, y){
-  ctx.font = '700 22px Manrope, sans-serif';
-  const w = ctx.measureText(text).width + 26;
-  ctx.fillStyle = '#0b0f16cc'; ctx.beginPath(); ctx.roundRect(x - w/2, y - 20, w, 38, 19); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y);
-}
-function faceBox(fc){
-  let x0=1e9,y0=1e9,x1=0,y1=0;
-  fc.l.forEach(l => { const q=px(l); x0=Math.min(x0,q.x); y0=Math.min(y0,q.y); x1=Math.max(x1,q.x); y1=Math.max(y1,q.y); });
-  return {x0,y0,x1,y1};
-}
-
-/* ---------- Modus: Testlabor ---------- */
-function runLab(){
-  if (face){
-    ctx.fillStyle = '#4de1ff99';
-    for (let i = 0; i < face.l.length; i += 2){ const q = px(face.l[i]); ctx.fillRect(q.x-1,q.y-1,2.2,2.2); }
-    const b = faceBox(face);
-    ctx.strokeStyle = '#4de1ff'; ctx.lineWidth = 2; ctx.setLineDash([10,8]);
-    ctx.strokeRect(b.x0-12, b.y0-12, b.x1-b.x0+24, b.y1-b.y0+24); ctx.setLineDash([]);
-    let mood = face.jaw > .4 ? 'Mund offen' : face.smile > .45 ? 'Lächeln' : (face.blinkL > .5 && face.blinkR > .5) ? 'Augen zu' : (face.blinkL > .5 || face.blinkR > .5) ? 'Zwinkern' : 'Gesicht';
-    label(mood, (b.x0+b.x1)/2, b.y0 - 40);
-  }
-  hands.forEach(h => { drawHand(h); label(h.side + ' · ' + h.g, h.p[0].x, h.p[0].y + 40); });
-}
-
-/* ---------- Modus: Effekte ---------- */
-const FX = [{k:'parts',n:'Partikel',d:'aus den Fingern',on:true},{k:'draw',n:'Luftmalen',d:'Pinch zum Malen',on:true},{k:'glasses',n:'Brille',d:'folgt dem Kopf',on:true},{k:'fire',n:'Feuer',d:'Mund auf',on:true},{k:'confetti',n:'Konfetti',d:'Hände hoch',on:true}];
+const FX = [{k:'parts',n:'Partikel',on:true},{k:'draw',n:'Luftmalen',on:true},{k:'glasses',n:'Brille',on:true},{k:'fire',n:'Feuer',on:true},{k:'confetti',n:'Konfetti',on:true}];
 const fxOn = k => FX.find(f => f.k === k).on;
-function renderFx(){
-  $('#fxToggles').innerHTML = FX.map((f,i) => `<button class="tg ${f.on?'on':''}" data-i="${i}">${f.n}<small>${f.d}</small></button>`).join('');
-}
+function renderFx(){ $('#fxToggles').innerHTML = FX.map((f,i) => `<button class="tg ${f.on?'on':''}" data-i="${i}">${f.n}</button>`).join(''); }
 renderFx();
 $('#fxToggles').addEventListener('click', e => { const b = e.target.closest('.tg'); if (!b) return; FX[b.dataset.i].on = !FX[b.dataset.i].on; renderFx(); });
-
 let strokes = [], cur = new Map();
 $('#clearDraw').addEventListener('click', () => { strokes = []; cur.clear(); });
-
 function runFx(){
   if (fxOn('draw')){
     hands.forEach((h,i) => {
       const m = {x:(h.p[4].x+h.p[8].x)/2, y:(h.p[4].y+h.p[8].y)/2};
-      if (h.pinch){
-        if (!cur.has(i)){ const s = {pts:[], hue:(frame*3)%360}; cur.set(i,s); strokes.push(s); }
-        const s = cur.get(i), last = s.pts[s.pts.length-1];
-        if (!last || dist(last,m) > 3) s.pts.push(m);
-      } else cur.delete(i);
-      ctx.strokeStyle = h.pinch ? '#5cf2a1' : '#ffffff66'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(m.x,m.y,h.pinch?10:16,0,7); ctx.stroke();
+      if (h.pinch){ if (!cur.has(i)){ const s = {pts:[], hue:(frame*3)%360}; cur.set(i, s); strokes.push(s); } const s = cur.get(i), last = s.pts[s.pts.length-1]; if (!last || dist(last, m) > 3) s.pts.push(m); }
+      else cur.delete(i);
+      ctx.strokeStyle = h.pinch ? '#2563eb' : 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.x, m.y, h.pinch ? 8 : 14, 0, 7); ctx.stroke();
     });
     for (let i = hands.length; i < 2; i++) cur.delete(i);
-    ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
-    strokes.forEach(s => {
-      if (s.pts.length < 2) return;
-      ctx.shadowColor = `hsl(${s.hue},100%,60%)`; ctx.shadowBlur = 22;
-      ctx.strokeStyle = `hsl(${s.hue},100%,70%)`; ctx.lineWidth = 8;
-      ctx.beginPath(); ctx.moveTo(s.pts[0].x,s.pts[0].y);
-      for (let k = 1; k < s.pts.length; k++) ctx.lineTo(s.pts[k].x,s.pts[k].y);
-      ctx.stroke();
-    });
-    ctx.restore();
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const s of strokes){ if (s.pts.length < 2) continue; ctx.strokeStyle = `hsl(${s.hue},80%,60%)`; ctx.lineWidth = 7*sc(); ctx.beginPath(); ctx.moveTo(s.pts[0].x, s.pts[0].y); for (const q of s.pts) ctx.lineTo(q.x, q.y); ctx.stroke(); }
   }
-  if (fxOn('parts')) hands.forEach(h => TIPS.forEach((t,i) => { if (h.f[i]) for (let n=0;n<2;n++) spawn(h.p[t].x,h.p[t].y,{s:Math.random()*1.5,hue:(frame*2+i*40)%360,max:35}); }));
+  if (fxOn('parts')) hands.forEach(h => TIPS.forEach((t,i) => { if (h.f[i]) spawn(h.p[t].x, h.p[t].y, {s:Math.random()*1.5, hue:(frame*2+i*40)%360, max:30}); }));
   if (face && fxOn('fire') && face.jaw > .35){
-    const m = {x:(px(face.l[13]).x+px(face.l[14]).x)/2, y:(px(face.l[13]).y+px(face.l[14]).y)/2};
-    const n = Math.round(face.jaw * 14);
-    for (let k=0;k<n;k++) spawn(m.x,m.y,{a:Math.PI/2+(Math.random()-.5)*.9+face.tilt,s:4+Math.random()*6,hue:10+Math.random()*40,size:6+Math.random()*8,max:30,g:-.15});
+    const m = {x:(face.P[13].x+face.P[14].x)/2, y:(face.P[13].y+face.P[14].y)/2};
+    for (let k = 0; k < Math.round(face.jaw*12); k++) spawn(m.x, m.y, {a:Math.PI/2+(Math.random()-.5)*.9+face.tilt, s:4+Math.random()*6, hue:10+Math.random()*40, size:5+Math.random()*7, max:28, g:-.15});
   }
-  if (fxOn('confetti') && hands.length === 2 && hands.every(h => h.raised) && frame % 3 === 0){
-    for (let k=0;k<12;k++) spawn(Math.random()*W, -10, {a:Math.PI/2, s:2+Math.random()*3, vx:(Math.random()-.5)*3, hue:Math.random()*360, g:.05, max:160, size:5, sq:true});
-  }
+  if (fxOn('confetti') && hands.length === 2 && hands.every(h => h.raised) && frame % 3 === 0)
+    for (let k = 0; k < 10; k++) spawn(Math.random()*W, -10, {a:Math.PI/2, s:2+Math.random()*3, vx:(Math.random()-.5)*3, hue:Math.random()*360, g:.05, max:160, size:5, sq:true});
   drawParts();
   if (face && fxOn('glasses')) drawGlasses(face);
 }
-
 function drawGlasses(fc){
-  const a = fc.p(468) || fc.p(33), b = fc.p(473) || fc.p(263);
-  const L = px(fc.l[33]), R = px(fc.l[263]);
-  const span = dist(L,R), cx = (a.x+b.x)/2, cy = (a.y+b.y)/2, r = span*.32;
-  ctx.save(); ctx.translate(cx,cy); ctx.rotate(fc.tilt);
-  const lens = x => {
-    const g = ctx.createLinearGradient(x-r,-r,x+r,r);
-    g.addColorStop(0,'#1b2a3a'); g.addColorStop(.5,'#06090e'); g.addColorStop(1,'#203247');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x-r*1.15,-r*.8,r*2.3,r*1.6,r*.55); ctx.fill();
-    ctx.strokeStyle = '#111'; ctx.lineWidth = r*.12; ctx.stroke();
-    ctx.fillStyle = '#ffffff30'; ctx.beginPath(); ctx.ellipse(x-r*.45,-r*.35,r*.45,r*.14,-.4,0,7); ctx.fill();
-  };
-  const off = span*.5;
-  lens(-off); lens(off);
-  ctx.strokeStyle = '#111'; ctx.lineWidth = r*.15;
-  ctx.beginPath(); ctx.moveTo(-off+r*1.1,-r*.2); ctx.quadraticCurveTo(0,-r*.6,off-r*1.1,-r*.2); ctx.stroke();
+  const a = fc.P[468] || fc.P[33], b = fc.P[473] || fc.P[263], span = dist(fc.P[33], fc.P[263]), r = span*.32, off = span*.5;
+  ctx.save(); ctx.translate((a.x+b.x)/2, (a.y+b.y)/2); ctx.rotate(fc.tilt);
+  for (const x of [-off, off]){ ctx.fillStyle = '#111'; ctx.beginPath(); ctx.roundRect(x-r*1.15, -r*.8, r*2.3, r*1.6, r*.5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.ellipse(x-r*.45, -r*.35, r*.45, r*.12, -.4, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = '#111'; ctx.lineWidth = r*.15; ctx.beginPath(); ctx.moveTo(-off+r*1.1, -r*.2); ctx.quadraticCurveTo(0, -r*.6, off-r*1.1, -r*.2); ctx.stroke();
   ctx.restore();
 }
 
-/* ---------- Modus: Spiel ---------- */
-let best = 0; try { best = +localStorage.getItem('gestik-best') || 0; } catch(e){}
-$('#gBest').textContent = best;
+/* ---------- Extras: Spiel ---------- */
+let best = store.get('gestik-best', 0); $('#gBest').textContent = best;
 const G = {run:false, over:false, score:0, lives:3, end:0, orbs:[], next:0};
-function startGame(){
-  Object.assign(G, {run:true, over:false, score:0, lives:3, end:performance.now()+60000, orbs:[], next:0});
-  toast('Los geht\'s!');
-}
-$('#gStart').addEventListener('click', startGame);
 let lastThumbStart = 0;
-
+function startGame(){ Object.assign(G, {run:true, over:false, score:0, lives:3, end:performance.now()+60000, orbs:[], next:0}); toast('Los geht\'s!'); }
+$('#gStart').addEventListener('click', startGame);
 function runGame(now){
-  hands.forEach(h => drawHand(h, '#5cf2a1'));
+  hands.forEach(h => drawHand(h));
   if (!G.run){
     if (hands.some(h => h.g === 'Daumen hoch') && now - lastThumbStart > 1500){ lastThumbStart = now; startGame(); }
-    ctx.fillStyle = '#00000088'; ctx.fillRect(0,0,W,H);
-    ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-    ctx.font = '800 64px Manrope, sans-serif'; ctx.fillText(G.over ? G.score + ' Punkte' : 'Kugelfänger', W/2, H/2-20);
-    ctx.font = '600 26px Manrope, sans-serif'; ctx.fillStyle = '#ffffffbb';
-    ctx.fillText(G.over ? 'Daumen hoch für eine neue Runde' : 'Daumen hoch zum Starten', W/2, H/2+34);
+    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, W, H); ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+    ctx.font = `700 ${56*sc()}px Inter, sans-serif`; ctx.fillText(G.over ? G.score + ' Punkte' : 'Kugelfänger', W/2, H/2-16*sc());
+    ctx.font = `500 ${22*sc()}px Inter, sans-serif`; ctx.fillText(G.over ? 'Daumen hoch für eine neue Runde' : 'Daumen hoch zum Starten', W/2, H/2+30*sc());
     drawParts(); return;
   }
   const left = Math.max(0, (G.end - now)/1000);
-  if (now > G.next){
-    const r = Math.random(), type = r < .18 ? 'bomb' : r < .28 ? 'blue' : 'gold';
-    const speed = 3 + (60-left)/12 + Math.random()*2;
-    G.orbs.push({x:60+Math.random()*(W-120), y:-40, v:speed, r:type==='blue'?26:34, type});
-    G.next = now + Math.max(260, 750 - (60-left)*8);
-  }
+  if (now > G.next){ const r = Math.random(), type = r < .18 ? 'bomb' : r < .28 ? 'blue' : 'gold'; G.orbs.push({x:60+Math.random()*(W-120), y:-40, v:(3+(60-left)/12+Math.random()*2)*sc(), r:(type==='blue'?26:32)*sc(), type}); G.next = now + Math.max(260, 750-(60-left)*8); }
   const pts = hands.flatMap(h => [0,4,8,12,16,20,9,5,17].map(i => h.p[i]));
   G.orbs = G.orbs.filter(o => {
     o.y += o.v;
-    if (pts.some(q => dist(q,o) < o.r + 18)){
-      const hue = o.type==='bomb' ? 5 : o.type==='blue' ? 190 : 45;
-      for (let k=0;k<26;k++) spawn(o.x,o.y,{s:2+Math.random()*6,hue,max:35});
-      if (o.type==='bomb'){ G.lives--; toast('Autsch! −1 Leben'); }
-      else { G.score += o.type==='blue' ? 3 : 1; if (o.type==='blue') toast('+3 Bonus!'); }
+    if (pts.some(q => dist(q, o) < o.r + 16*sc())){
+      for (let k = 0; k < 20; k++) spawn(o.x, o.y, {s:2+Math.random()*5, hue:o.type==='bomb'?5:o.type==='blue'?215:45, max:30});
+      if (o.type === 'bomb'){ G.lives--; toast('−1 Leben'); } else G.score += o.type === 'blue' ? 3 : 1;
       return false;
     }
     if (o.y > H + 50) return false;
-    const c = {gold:['#fff3b0','#ffc41f'], blue:['#d7f8ff','#22b8ff'], bomb:['#ffb0a8','#e3261b']}[o.type];
-    const g = ctx.createRadialGradient(o.x-o.r*.3,o.y-o.r*.3,2,o.x,o.y,o.r);
-    g.addColorStop(0,c[0]); g.addColorStop(1,c[1]);
-    ctx.save(); ctx.shadowColor = c[1]; ctx.shadowBlur = 30; ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(o.x,o.y,o.r,0,7); ctx.fill(); ctx.restore();
-    if (o.type==='bomb'){ ctx.strokeStyle='#fff'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(o.x-10,o.y-10); ctx.lineTo(o.x+10,o.y+10); ctx.moveTo(o.x+10,o.y-10); ctx.lineTo(o.x-10,o.y+10); ctx.stroke(); }
+    ctx.fillStyle = {gold:'#f5b301', blue:'#2563eb', bomb:'#dc2626'}[o.type]; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 7); ctx.fill();
     return true;
   });
   drawParts();
-  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '800 44px Manrope, sans-serif';
-  ctx.fillText(G.score, 28, 60);
-  ctx.font = '600 22px Manrope, sans-serif'; ctx.fillText('❤'.repeat(Math.max(0,G.lives)) + '   ' + Math.ceil(left) + ' s', 30, 96);
-  $('#gScore').textContent = G.score; $('#gLives').textContent = Math.max(0,G.lives); $('#gTime').textContent = Math.ceil(left);
-  if (left <= 0 || G.lives <= 0){
-    G.run = false; G.over = true; lastThumbStart = now;
-    if (G.score > best){ best = G.score; try { localStorage.setItem('gestik-best', best); } catch(e){} $('#gBest').textContent = best; toast('Neuer Rekord: ' + best + '!'); }
-  }
+  pill(`${G.score} Punkte · ${Math.max(0,G.lives)} Leben · ${Math.ceil(left)} s`, W/2, 30*sc());
+  $('#gScore').textContent = G.score; $('#gLives').textContent = Math.max(0, G.lives); $('#gTime').textContent = Math.ceil(left);
+  if (left <= 0 || G.lives <= 0){ G.run = false; G.over = true; lastThumbStart = now; if (G.score > best){ best = G.score; store.set('gestik-best', best); $('#gBest').textContent = best; toast('Neuer Rekord!'); } }
 }
 
-/* ---------- Modus: Steuerung ---------- */
-const SCENES = [{n:'Normal',c:null,sw:'#3a4152',root:0},{n:'Ozean',c:'rgba(0,110,255,.28)',sw:'#1f7bff',root:2},{n:'Sonnenuntergang',c:'rgba(255,90,40,.28)',sw:'#ff6a30',root:5},{n:'Wald',c:'rgba(20,190,90,.25)',sw:'#23c46a',root:7},{n:'Nacht',c:'rgba(10,10,70,.5)',sw:'#2a2a8a',root:-3}];
-let scene = 0, vol = 50, likes = 0, playing = false, ac, master, seq = 0, nextNote = 0;
-let hist = [], lastSwipe = 0, lastLike = 0, lastFist = 0;
+/* ---------- Extras: Steuerung ---------- */
+const SCENES = [{n:'Normal',c:null,sw:'#9ca3af',root:0},{n:'Ozean',c:'rgba(0,110,255,.22)',sw:'#2563eb',root:2},{n:'Abend',c:'rgba(255,110,40,.22)',sw:'#f97316',root:5},{n:'Wald',c:'rgba(20,170,80,.2)',sw:'#16a34a',root:7},{n:'Nacht',c:'rgba(10,10,60,.45)',sw:'#1e1b4b',root:-3}];
+let scene = 0, cvol = 50, likes = 0, playing = false, seq = 0, nextNote = 0, mgain, hist = [], lastSwipe = 0, lastLike = 0, lastFist = 0;
 $('#cScenes').innerHTML = SCENES.map(s => `<i style="background:${s.sw}"></i>`).join('');
-function setScene(i){
-  scene = (i + SCENES.length) % SCENES.length;
-  document.querySelectorAll('#cScenes i').forEach((e,k) => e.classList.toggle('on', k === scene));
-  $('#cSceneName').textContent = SCENES[scene].n;
-}
+function setScene(i){ scene = (i + SCENES.length) % SCENES.length; $$('#cScenes i').forEach((e,k) => e.classList.toggle('on', k === scene)); $('#cSceneName').textContent = SCENES[scene].n; }
 setScene(0);
-
-$('#cMusic').addEventListener('click', () => {
-  if (!ac){ ac = new AudioContext(); master = ac.createGain(); master.connect(ac.destination); nextNote = ac.currentTime; }
-  ac.resume(); playing = !playing;
-  $('#cMusic').textContent = playing ? 'Musik stoppen' : 'Musik starten';
-});
+$('#cMusic').addEventListener('click', () => { audio(); if (!mgain){ mgain = ac.createGain(); mgain.connect(ac.destination); nextNote = ac.currentTime; } playing = !playing; $('#cMusic').textContent = playing ? 'Musik stoppen' : 'Musik starten'; });
 const SCALE = [0,3,5,7,10,12,10,7];
 function music(){
-  if (!ac || !playing) return;
-  master.gain.setTargetAtTime((vol/100)*.35, ac.currentTime, .05);
+  if (!ac || !mgain || !playing) return;
+  mgain.gain.setTargetAtTime(cvol/100*.3, ac.currentTime, .05);
+  if (nextNote < ac.currentTime) nextNote = ac.currentTime;
   while (nextNote < ac.currentTime + .15){
     const o = ac.createOscillator(), g = ac.createGain();
-    const n = SCALE[seq % SCALE.length] + SCENES[scene].root;
-    o.type = 'triangle'; o.frequency.value = 220 * 2 ** (n/12);
+    o.type = 'triangle'; o.frequency.value = 220 * 2 ** ((SCALE[seq % 8] + SCENES[scene].root)/12);
     g.gain.setValueAtTime(0, nextNote); g.gain.linearRampToValueAtTime(.6, nextNote+.02); g.gain.exponentialRampToValueAtTime(.001, nextNote+.28);
-    o.connect(g); g.connect(master); o.start(nextNote); o.stop(nextNote+.3);
-    if (seq % 4 === 0){
-      const b = ac.createOscillator(), bg = ac.createGain();
-      b.type = 'sine'; b.frequency.value = 55 * 2 ** (SCENES[scene].root/12);
-      bg.gain.setValueAtTime(.7, nextNote); bg.gain.exponentialRampToValueAtTime(.001, nextNote+.5);
-      b.connect(bg); bg.connect(master); b.start(nextNote); b.stop(nextNote+.55);
-    }
-    seq++; nextNote += .22;
+    o.connect(g); g.connect(mgain); o.start(nextNote); o.stop(nextNote+.3); seq++; nextNote += .22;
   }
 }
-
 function runCtrl(now){
-  const sc = SCENES[scene];
-  if (sc.c){ ctx.fillStyle = sc.c; ctx.fillRect(0,0,W,H); }
+  if (SCENES[scene].c){ ctx.fillStyle = SCENES[scene].c; ctx.fillRect(0, 0, W, H); }
   const h = hands[0];
   if (h){
     drawHand(h);
-    // Lautstärke
-    if (h.g === 'L-Geste' || h.g === 'Pinch'){
-      vol = Math.round(Math.min(100, Math.max(0, (h.pinchR - .25) / 1.25 * 100)));
-      const a = h.p[4], b = h.p[8];
-      ctx.strokeStyle = '#4de1ff'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
-      label(vol + ' %', (a.x+b.x)/2, (a.y+b.y)/2 - 40);
-    }
-    // Wischen
+    if (h.g === 'L-Geste' || h.g === 'Pinch'){ cvol = Math.round(Math.min(100, Math.max(0, (h.pinchR-.25)/1.25*100))); const a = h.p[4], b = h.p[8]; ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 4*sc(); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); pill(cvol + ' %', (a.x+b.x)/2, (a.y+b.y)/2 - 30*sc()); }
     hist.push({t:now, x:h.p[9].x/W}); hist = hist.filter(q => now - q.t < 300);
-    if (h.count >= 4 && hist.length > 4 && now - lastSwipe > 800){
-      const dx = hist[hist.length-1].x - hist[0].x;
-      if (Math.abs(dx) > .22){ lastSwipe = now; setScene(scene + (dx > 0 ? 1 : -1)); toast((dx > 0 ? 'Weiter → ' : '← Zurück: ') + SCENES[scene].n); hist = []; }
-    }
-    // Like
-    if (h.g === 'Daumen hoch' && now - lastLike > 1200){ lastLike = now; likes++; toast('Like Nr. ' + likes);
-      for (let k=0;k<30;k++) spawn(h.p[4].x,h.p[4].y,{s:2+Math.random()*5,hue:200,max:40}); }
-    // Faust
-    if (h.g === 'Faust' && ac && now - lastFist > 1200){ lastFist = now; playing = !playing; $('#cMusic').textContent = playing ? 'Musik stoppen' : 'Musik starten'; toast(playing ? 'Musik weiter' : 'Musik pausiert'); }
+    if (h.count >= 4 && hist.length > 4 && now - lastSwipe > 800){ const dx = hist[hist.length-1].x - hist[0].x; if (Math.abs(dx) > .22){ lastSwipe = now; setScene(scene + (dx > 0 ? 1 : -1)); toast(SCENES[scene].n); hist = []; } }
+    if (h.g === 'Daumen hoch' && now - lastLike > 1200){ lastLike = now; likes++; toast('Like Nr. ' + likes); }
+    if (h.g === 'Faust' && mgain && now - lastFist > 1200){ lastFist = now; playing = !playing; $('#cMusic').textContent = playing ? 'Musik stoppen' : 'Musik starten'; toast(playing ? 'Musik weiter' : 'Musik pausiert'); }
   } else hist = [];
-  hands.slice(1).forEach(x => drawHand(x, '#ffffff'));
-  drawParts();
   music();
-  $('#cVol').textContent = vol; $('#cVolBar').style.width = vol + '%';
-  $('#cLikes').textContent = likes;
+  $('#cVol').textContent = cvol; $('#cVolBar').style.width = cvol + '%'; $('#cLikes').textContent = likes;
   $('#cFingers').textContent = hands.reduce((s,x) => s + x.count, 0);
 }
 
-/* ---------- Seitenleiste Testlabor ---------- */
-const CHIPS = ['Hand erkannt','Zwei Hände','Hand hoch','Pinch','Gesicht','Lächeln','Mund offen','Zwinkern','Kopf geneigt'];
-function updateLab(){
-  const on = {
-    'Hand erkannt': hands.length > 0, 'Zwei Hände': hands.length === 2, 'Hand hoch': hands.some(h => h.raised), 'Pinch': hands.some(h => h.pinch),
-    'Gesicht': !!face, 'Lächeln': face && face.smile > .45, 'Mund offen': face && face.jaw > .4,
-    'Zwinkern': face && ((face.blinkL > .5) !== (face.blinkR > .5)), 'Kopf geneigt': face && Math.abs(face.tilt) > .18
-  };
-  $('#labChips').innerHTML = CHIPS.map(c => `<span class="chip ${on[c]?'on':''}">${c}</span>`).join('');
-  $('#labHands').innerHTML = hands.length ? hands.map(h => `
-    <div class="hand"><div><b>${h.g}</b><div class="fing">${h.f.map(x => `<i class="${x?'on':''}"></i>`).join('')}</div></div><span>${h.side} · ${h.count} Finger</span></div>`).join('')
-    : '<span style="color:var(--mute)">Halte eine Hand in die Kamera</span>';
-  const bars = face ? [['Mund offen',face.jaw],['Lächeln',face.smile],['Auge links zu',face.blinkL],['Auge rechts zu',face.blinkR],['Augenbrauen hoch',face.brow],['Kopf drehen',Math.abs(face.turn)]] : [];
-  $('#labFace').innerHTML = face ? bars.map(([n,v]) => `<div class="bar"><span>${n}</span><div><i style="width:${Math.min(100,v*100)}%"></i></div><em>${Math.round(Math.min(1,v)*100)}</em></div>`).join('')
-    + `<div class="bar"><span>Neigung</span><div><i style="width:${Math.min(100,Math.abs(face.tilt)*200)}%"></i></div><em>${Math.round(face.tilt*57)}°</em></div>`
-    : '<span style="color:var(--mute)">Kein Gesicht im Bild</span>';
+/* ---------- Seitenleiste Live ---------- */
+function updateLive(){
+  const on = [['Hand', hands.length > 0], ['Zwei Hände', hands.length === 2], ['Gesicht', faces.length > 0], ['Mehrere Gesichter', faces.length > 1],
+    ['Lächeln', faces.some(f => f.smile > .45)], ['Bekannte Person', faces.some(f => f.person && f.person.mode !== 'neutral')], ['Objekt', objects.length > 0]];
+  $('#chips').innerHTML = on.map(([t,v]) => `<span class="chip ${v?'on':''}">${t}</span>`).join('') + (faces.some(f => f.masked) ? '<span class="chip warn">Gesicht verdeckt</span>' : '') + (custom ? `<span class="chip on">${esc(custom.c.name)}</span>` : '');
+  $('#faceCount').textContent = faces.length ? faces.length + ' im Bild' : '';
+  $('#liveFaces').innerHTML = faces.length ? faces.map(f => {
+    const bars = [['Lächeln', f.smile], ['Mund offen', f.jaw], ['Augen zu', (f.blinkL+f.blinkR)/2], ['Augenbrauen hoch', f.bs.browInnerUp || 0]];
+    const dir = Math.abs(f.yaw) < 12 ? 'schaut geradeaus' : f.yaw > 0 ? 'schaut nach rechts' : 'schaut nach links';
+    return `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(f.person ? f.person.name : 'Unbekannt')}</b><span class="mute">${f.emo}${f.masked ? ' · verdeckt' : ''}</span></div>
+      <div class="mute" style="margin:2px 0 6px">${dir} · Neigung ${Math.round(f.roll)}° · Nicken ${Math.round(f.pitch)}°</div>
+      ${bars.map(([n,v]) => `<div class="bar"><span>${n}</span><div><i style="width:${Math.min(100,v*100)}%"></i></div><em>${Math.round(Math.min(1,v)*100)}</em></div>`).join('')}</div>`;
+  }).join('') : 'Kein Gesicht im Bild';
+  $('#liveHands').innerHTML = hands.length ? hands.map(h => `<div class="row"><div><b>${h.g}</b><div class="fing">${h.f.map(x => `<i class="${x?'on':''}"></i>`).join('')}</div></div><span class="mute">${h.side} · ${h.count} Finger</span></div>`).join('') : 'Keine Hand im Bild';
+  if (S.objects){
+    const cnt = {}; objects.forEach(o => cnt[o.n] = (cnt[o.n] || 0) + 1);
+    $('#liveObj').innerHTML = objects.length ? Object.entries(cnt).map(([n,c]) => `<div class="row"><span>${esc(n)}</span><b>${c}</b></div>`).join('') : (objDet ? 'Nichts erkannt' : 'Objekt-Erkennung lädt …');
+  }
 }
 
 /* ---------- Hauptschleife ---------- */
-let lastVT = -1, lastUI = 0, fpsT = performance.now(), fpsN = 0;
+let lastVT = -1, kiMs = 0, fpsN = 0, fpsT = 0, tUI = 0, tRec = 0, tMask = 0, tPred = 0, lastGest = '';
+function detect(now){
+  const seen = new Set();
+  const hr = handLM.detectForVideo(video, now);
+  hands = hr.landmarks.map((l,i) => { const lab = hr.handednesses?.[i]?.[0]?.categoryName || 'x', key = 'h' + lab + i; seen.add(key); return analyze(smooth(key, l), lab); });
+  if (!(kiMs > 30 && frame % 2)){
+    const fr = faceLM.detectForVideo(video, now);
+    faces = fr.faceLandmarks.map((l,i) => { seen.add('f'+i); return analyzeFace(smooth('f'+i, l), fr.faceBlendshapes?.[i]?.categories, fr.facialTransformationMatrixes?.[i]?.data, i); });
+  } else faces.forEach(f => seen.add('f'+f.i));
+  for (const k of sm.keys()) if (!seen.has(k)) sm.delete(k);
+  faces.forEach(f => f.person = personOf(f));
+  face = faces[0] || null;
+  if (objDet && (S.objects || (S.armed && S.rules.object)) && frame % 4 === 0){
+    objects = objDet.detectForVideo(video, now).detections.map(d => ({k:d.categories[0].categoryName, n:DE[d.categories[0].categoryName] || d.categories[0].categoryName, sc:d.categories[0].score, b:d.boundingBox}));
+    const hit = objects.find(o => o.k === S.ruleObj); if (hit) fireAlarm('object', 'Objekt erkannt: ' + hit.n, hit.k);
+  } else if (!S.objects && !(S.armed && S.rules.object)) objects = [];
+  const gest = hands.find(h => h.g === S.ruleGest);
+  if (gest && lastGest !== gest.g) fireAlarm('gesture', 'Geste erkannt: ' + gest.g);
+  lastGest = gest ? gest.g : '';
+}
 function loop(){
   requestAnimationFrame(loop);
+  if (!video.videoWidth) return;
+  if (video.videoWidth !== W || video.videoHeight !== H) resize();
   const now = performance.now();
-  if (video.currentTime !== lastVT){
-    lastVT = video.currentTime;
-    const hr = handLM.detectForVideo(video, now);
-    hands = hr.landmarks.map((l,i) => analyze(l, hr.handednesses?.[i]?.[0]?.categoryName));
-    if (frame % 2 === 0){
-      const fr = faceLM.detectForVideo(video, now);
-      face = fr.faceLandmarks.length ? analyzeFace(fr.faceLandmarks[0], fr.faceBlendshapes?.[0]?.categories) : null;
-    }
-    fpsN++;
+  if (coreReady && video.currentTime !== lastVT){
+    lastVT = video.currentTime; const t0 = performance.now();
+    try { detect(now); } catch(e){ console.warn(e); }
+    kiMs = kiMs*.9 + (performance.now() - t0)*.1; fpsN++;
   }
   frame++;
-  if (video.videoWidth && (video.videoWidth !== W || video.videoHeight !== H)) resize();
-  if (mirror){ ctx.save(); ctx.translate(W,0); ctx.scale(-1,1); ctx.drawImage(video,0,0,W,H); ctx.restore(); } else ctx.drawImage(video,0,0,W,H);
-  if (mode === 'lab') runLab();
-  else if (mode === 'fx') runFx();
-  else if (mode === 'game') runGame(now);
-  else runCtrl(now);
-  if (now - lastUI > 120 && mode === 'lab'){ lastUI = now; updateLab(); }
-  if (now - fpsT > 1000){ $('#fps').textContent = fpsN + ' FPS'; fpsN = 0; fpsT = now; }
+  if (S.video){ if (mirror){ ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, W, H); ctx.restore(); } else ctx.drawImage(video, 0, 0, W, H); }
+  else { ctx.fillStyle = '#0b0d10'; ctx.fillRect(0, 0, W, H); }
+  if (tab === 'extra'){ if (sub === 'fx') runFx(); else if (sub === 'game') runGame(now); else runCtrl(now); }
+  else drawLive();
+  if (now < alarmUntil){ ctx.strokeStyle = `rgba(220,38,38,${.55 + .45*Math.sin(now/110)})`; ctx.lineWidth = 8*sc(); ctx.strokeRect(4, 4, W-8, H-8); }
+  if (now - fpsT > 1000){ $('#perf').textContent = coreReady ? `${fpsN} FPS · KI ${Math.round(kiMs)} ms` : 'KI lädt …'; fpsN = 0; fpsT = now; }
+  if (!coreReady) return;
+  if (recReady && !recBusy && now - tRec > 700 && (faces.length || recog.length)){ tRec = now; runRecognition(); }
+  if (now - tMask > 400){ tMask = now; try { maskCheck(); } catch(e){} }
+  if (embedder){
+    if (capturing && now - lastCap > 120){ lastCap = now; capture(); }
+    else if (!capturing && now - tPred > 350 && (tab === 'train' || tab === 'live' || (S.armed && S.rules.custom))){ tPred = now; predict(); if (tab === 'train') renderPred(); }
+  }
+  if (now - tUI > 250 && tab === 'live'){ tUI = now; updateLive(); }
 }
+pillState();
 </script>
 </body>
 </html>
