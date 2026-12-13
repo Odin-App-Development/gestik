@@ -365,7 +365,7 @@ function loadCore(){
     if (d.type === 'ready'){ coreReady = true; pillState(); }
     else if (d.type === 'extra'){ objOK = d.obj; embOK = d.emb; }
     else if (d.type === 'error'){ console.error(d.msg); toast('KI konnte nicht geladen werden'); }
-    else if (d.type === 'res'){ wBusy = false; if (d.err) console.warn(d.err); handleRes(d); }
+    else if (d.type === 'res'){ wBusy = false; if (d.err) console.warn(d.err); handleRes(d); pump(); }
   };
   worker.postMessage({type:'init'});
   loadRecognition();
@@ -936,7 +936,7 @@ function loop(){
   if (now - tMask > 500){ tMask = now; try { maskCheck(); } catch(e){} }
   if (embOK && !embWant){
     if (capturing && now - tEmb > 150){ tEmb = now; embWant = 'cap'; }
-    else if (!capturing && now - tEmb > 450 && (tab === 'train' || tab === 'live' || (S.armed && S.rules.custom))){ tEmb = now; embWant = 'pred'; }
+    else if (!capturing && now - tEmb > 450 && classes.filter(c => c.s.length >= 3).length >= 2 && (tab === 'train' || tab === 'live' || (S.armed && S.rules.custom))){ tEmb = now; embWant = 'pred'; }
   }
   if (now - tUI > 300 && tab === 'live'){ tUI = now; updateLive(); }
 }
