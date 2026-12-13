@@ -531,8 +531,8 @@ function analyzeFace(l, cats, m, i){
   const T = l.map(px), P = T; let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
   for (const q of T){ if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
   const g = k => bs[k] || 0, av = (a,b) => (g(a)+g(b))/2;
-  const sc = {'Fröhlich':av('mouthSmileLeft','mouthSmileRight'), 'Überrascht':g('jawOpen')*.4+g('browInnerUp')*.3+av('eyeWideLeft','eyeWideRight')*.6, 'Verärgert':av('browDownLeft','browDownRight')*1.1, 'Traurig':av('mouthFrownLeft','mouthFrownRight')*1.4+g('browInnerUp')*.2, 'Kussmund':g('mouthPucker')*.9};
-  let emo = 'Neutral', mx = .35; for (const k in sc) if (sc[k] > mx){ mx = sc[k]; emo = k; }
+  const sc = {'Fröhlich':av('mouthSmileLeft','mouthSmileRight'), 'Überrascht':g('jawOpen')*.4+g('browInnerUp')*.3+av('eyeWideLeft','eyeWideRight')*.6, 'Verärgert':av('browDownLeft','browDownRight')*1.1, 'Traurig':av('mouthFrownLeft','mouthFrownRight')*1.4+g('browInnerUp')*.2, 'Kussmund':g('mouthPucker')*.6};
+  let emo = 'Neutral', mx = .45; for (const k in sc) if (sc[k] > mx){ mx = sc[k]; emo = k; }
   let yaw = 0, pitch = 0, roll = 0;
   if (m){ yaw = Math.asin(Math.max(-1, Math.min(1, -m[2]))) * 57.3; pitch = Math.atan2(m[6], m[10]) * 57.3; roll = Math.atan2(m[1], m[0]) * 57.3; if (mirror){ yaw = -yaw; roll = -roll; } }
   const a = P[33], b = P[263];
@@ -711,7 +711,7 @@ function renderLog(){
 }
 
 /* ---------- Zeichnen ---------- */
-const sc = () => W / 1280;
+const sc = () => W / Math.max(320, cv.clientWidth || 1280);
 function pill(t, x, y, bg='#fff', fg='#111827'){
   const s = sc(); ctx.font = `600 ${Math.round(14*s)}px Inter, system-ui, sans-serif`;
   const w = ctx.measureText(t).width + 16*s, h = 24*s;
