@@ -34,7 +34,9 @@ main{max-width:1440px;margin:auto;padding:20px 24px 32px;display:grid;grid-templ
 .stage{position:relative;border-radius:12px;overflow:hidden;background:#0b0d10;aspect-ratio:16/9}
 .stage.boot{aspect-ratio:auto;min-height:560px}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-#vid{position:absolute;inset:0;width:100%;height:100%;opacity:.01;pointer-events:none}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#vid.mir{transform:scaleX(-1)}
+#vid.off{opacity:0}
 .hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 .hud span{background:rgba(17,24,39,.72);color:#fff;font-size:12px;font-weight:500;padding:5px 10px;border-radius:6px}
 #swCam{pointer-events:auto;cursor:pointer}
@@ -294,7 +296,7 @@ let mirror = S.mirror;
 let toastT;
 function toast(t){ const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 1800); }
 function setPill(t, cls=''){ $('#pill').className = 'pill ' + cls; $('#pill span').textContent = t; }
-const pillState = () => S.armed ? setPill('Alarmanlage scharf', 'armed') : setPill(coreReady ? 'Live' : 'KI lädt …', coreReady ? 'live' : '');
+const pillState = () => S.armed ? setPill('Alarmanlage scharf', 'armed') : !started ? setPill('Bereit') : setPill(coreReady ? 'Live' : 'KI lädt …', coreReady ? 'live' : '');
 
 /* ---------- Tabs & Werkzeuge ---------- */
 $('#tabs').addEventListener('click', e => {
@@ -312,35 +314,84 @@ function renderTools(){
   $$('#meshSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === S.mesh));
   $$('#tools .tg').forEach(b => b.classList.toggle('on', !!S[b.dataset.k]));
   $('#liveObjCard').hidden = !S.objects;
+  video.classList.toggle('off', !S.video);
 }
 $('#meshSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.mesh = b.dataset.v; saveS(); renderTools(); });
-$$('#tools .tg').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k; S[k] = !S[k]; if (k === 'mirror') mirror = S.mirror; saveS(); renderTools(); }));
+$$('#tools .tg').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k; S[k] = !S[k]; if (k === 'mirror') setMirror(S.mirror); saveS(); renderTools(); }));
+function setMirror(m){ mirror = m; video.classList.toggle('mir', mirror); }
+setMirror(mirror);
 renderTools();
 
-/* ---------- Modelle ---------- */
-const V = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-const MP = "https://storage.googleapis.com/mediapipe-models/";
-let fs, handLM, faceLM, objDet, embedder, coreReady = false, coreLoading = false, recReady = false;
-async function make(Cls, o){
-  try { return await Cls.createFromOptions(fs, {...o, baseOptions:{...o.baseOptions, delegate:'GPU'}}); }
-  catch(e){ return await Cls.createFromOptions(fs, {...o, baseOptions:{...o.baseOptions, delegate:'CPU'}}); }
+/* ---------- Modelle (laufen in einem eigenen Hintergrund-Thread) ---------- */
+const WORKER = `
+let hand, face, obj, emb;
+const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14', MP = 'https://storage.googleapis.com/mediapipe-models/';
+async function make(C, fs, o){
+  try { return await C.createFromOptions(fs, {...o, baseOptions:{...o.baseOptions, delegate:'GPU'}}); }
+  catch(e){ return await C.createFromOptions(fs, {...o, baseOptions:{...o.baseOptions, delegate:'CPU'}}); }
 }
-async function loadCore(){
+self.onmessage = async e => {
+  const d = e.data;
+  if (d.type === 'init'){
+    try {
+      const m = await import(V); const fs = await m.FilesetResolver.forVisionTasks(V + '/wasm');
+      face = await make(m.FaceLandmarker, fs, {baseOptions:{modelAssetPath:MP+'face_landmarker/face_landmarker/float16/1/face_landmarker.task'}, runningMode:'VIDEO', numFaces:4, outputFaceBlendshapes:true, outputFacialTransformationMatrixes:true});
+      hand = await make(m.HandLandmarker, fs, {baseOptions:{modelAssetPath:MP+'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'}, runningMode:'VIDEO', numHands:2, minHandDetectionConfidence:.6, minTrackingConfidence:.5});
+      postMessage({type:'ready'});
+      try { obj = await make(m.ObjectDetector, fs, {baseOptions:{modelAssetPath:MP+'object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite'}, runningMode:'VIDEO', scoreThreshold:.45, maxResults:8}); } catch(e){}
+      try { emb = await make(m.ImageEmbedder, fs, {baseOptions:{modelAssetPath:MP+'image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite'}, runningMode:'IMAGE', l2Normalize:true}); } catch(e){}
+      postMessage({type:'extra', obj:!!obj, emb:!!emb});
+    } catch(err){ postMessage({type:'error', msg:String(err)}); }
+    return;
+  }
+  if (d.type === 'frame'){
+    const t0 = performance.now(), r = {type:'res', dw:d.dw, dh:d.dh};
+    try {
+      if (d.want.face && face){ const x = face.detectForVideo(d.bmp, d.ts); r.face = x.faceLandmarks.map((l,i) => ({l, bs:(x.faceBlendshapes && x.faceBlendshapes[i] ? x.faceBlendshapes[i].categories : []).map(c => [c.categoryName, c.score]), m:x.facialTransformationMatrixes && x.facialTransformationMatrixes[i] ? Array.from(x.facialTransformationMatrixes[i].data) : null})); }
+      if (d.want.hand && hand){ const x = hand.detectForVideo(d.bmp, d.ts); r.hand = x.landmarks.map((l,i) => ({l, lab:x.handednesses && x.handednesses[i] && x.handednesses[i][0] ? x.handednesses[i][0].categoryName : 'x'})); }
+      if (d.want.obj && obj){ r.obj = obj.detectForVideo(d.bmp, d.ts).detections.map(o => ({k:o.categories[0].categoryName, s:o.categories[0].score, b:o.boundingBox})); }
+      if (d.want.emb && emb){ r.emb = Array.from(emb.embed(d.bmp, d.roi ? {regionOfInterest:d.roi} : undefined).embeddings[0].floatEmbedding); r.embFor = d.want.emb; }
+    } catch(err){ r.err = String(err); }
+    d.bmp.close(); r.ms = performance.now() - t0; postMessage(r);
+  }
+};`;
+let worker, wBusy = false, coreReady = false, coreLoading = false, recReady = false, objOK = false, embOK = false;
+let lastMs = 0, detN = 0, alt = 0, objTick = 0, embWant = null, started = false;
+function loadCore(){
   if (coreLoading) return; coreLoading = true; setPill('KI lädt …');
-  fs = await FilesetResolver.forVisionTasks(V + '/wasm');
-  handLM = await make(HandLandmarker, {baseOptions:{modelAssetPath:MP+'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'}, runningMode:'VIDEO', numHands:2, minHandDetectionConfidence:.6, minTrackingConfidence:.5});
-  faceLM = await make(FaceLandmarker, {baseOptions:{modelAssetPath:MP+'face_landmarker/face_landmarker/float16/1/face_landmarker.task'}, runningMode:'VIDEO', numFaces:4, outputFaceBlendshapes:true, outputFacialTransformationMatrixes:true});
-  coreReady = true; pillState();
-  try { objDet = await make(ObjectDetector, {baseOptions:{modelAssetPath:MP+'object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite'}, runningMode:'VIDEO', scoreThreshold:.45, maxResults:8}); } catch(e){ console.warn(e); }
-  try { embedder = await make(ImageEmbedder, {baseOptions:{modelAssetPath:MP+'image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite'}, runningMode:'IMAGE', l2Normalize:true}); } catch(e){ console.warn(e); }
+  worker = new Worker(URL.createObjectURL(new Blob([WORKER], {type:'text/javascript'})), {type:'module'});
+  worker.onmessage = e => {
+    const d = e.data;
+    if (d.type === 'ready'){ coreReady = true; pillState(); }
+    else if (d.type === 'extra'){ objOK = d.obj; embOK = d.emb; }
+    else if (d.type === 'error'){ console.error(d.msg); toast('KI konnte nicht geladen werden'); }
+    else if (d.type === 'res'){ wBusy = false; if (d.err) console.warn(d.err); handleRes(d); }
+  };
+  worker.postMessage({type:'init'});
+  loadRecognition();
+}
+async function loadRecognition(){
   try {
-    for (let i = 0; i < 50 && !window.faceapi; i++) await new Promise(r => setTimeout(r, 200));
+    for (let i = 0; i < 60 && !window.faceapi; i++) await new Promise(r => setTimeout(r, 250));
     const M = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model';
     await faceapi.nets.tinyFaceDetector.loadFromUri(M);
     await faceapi.nets.faceLandmark68Net.loadFromUri(M);
     await faceapi.nets.faceRecognitionNet.loadFromUri(M);
     recReady = true; $('#recState').textContent = 'Wiedererkennung aktiv';
   } catch(e){ console.warn(e); $('#recState').textContent = 'Wiedererkennung konnte nicht geladen werden'; }
+}
+async function pump(){
+  if (!coreReady || wBusy || video.readyState < 2) return;
+  wBusy = true;
+  const dw = 480, dh = Math.round(480 * H / W);
+  let bmp; try { bmp = await createImageBitmap(video, {resizeWidth:dw, resizeHeight:dh, resizeQuality:'low'}); } catch(e){ wBusy = false; return; }
+  const needHand = S.hands || tab === 'extra' || (S.armed && S.rules.gesture);
+  let want = {face:true, hand:needHand};
+  if (needHand && lastMs > 60){ alt ^= 1; want = alt ? {face:true} : {hand:true}; }
+  if (objOK && (S.objects || (S.armed && S.rules.object)) && ++objTick % 6 === 0) want = {obj:true};
+  let roi = null;
+  if (embOK && embWant){ want.emb = embWant; embWant = null; roi = roiNorm(); }
+  worker.postMessage({type:'frame', bmp, ts:performance.now(), want, roi, dw, dh}, [bmp]);
 }
 
 /* ---------- Kamera / Handy ---------- */
@@ -349,7 +400,7 @@ let running = false, peer;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function resize(){ W = cv.width = video.videoWidth; H = cv.height = video.videoHeight; }
 async function useStream(stream, label, m){
-  if (m !== undefined) mirror = m;
+  if (m !== undefined) setMirror(m);
   const old = video.srcObject;
   if (old && old !== stream && !old._remote) old.getTracks().forEach(t => t.stop());
   video.srcObject = stream;
@@ -359,7 +410,7 @@ async function useStream(stream, label, m){
   $('#start').style.display = 'none'; $('#stage').classList.remove('boot');
   $('#src').hidden = $('#perf').hidden = false; $('#src').textContent = label + ' · wechseln';
   if (!running){ running = true; requestAnimationFrame(loop); }
-  loadCore().catch(e => { console.error(e); toast('KI konnte nicht geladen werden'); });
+  started = true; loadCore();
 }
 $('#go').addEventListener('click', async () => {
   try {
@@ -386,7 +437,7 @@ $('#phoneBtn').addEventListener('click', () => {
     $('#start').classList.add('qr'); $('#qrBox').innerHTML = qr.createSvgTag({cellSize:6, margin:2, scalable:true}); $('#qrBox').style.display = 'block';
     st.textContent = 'Scanne den Code mit dem Handy oder Tablet.';
   });
-  peer.on('connection', c => c.on('data', d => { if (d && d.facing) mirror = d.facing === 'user'; }));
+  peer.on('connection', c => c.on('data', d => { if (d && d.facing) setMirror(d.facing === 'user'); }));
   peer.on('call', call => {
     call.answer(); st.textContent = 'Gerät meldet sich …';
     watchIce(call, s => { st.textContent = ICE_TXT[s]; if (s === 'failed') toast('Verbindung blockiert'); });
@@ -440,14 +491,18 @@ const HC = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11]
 const TIPS = [4,8,12,16,20];
 const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
 const px = l => ({x:(mirror ? 1-l.x : l.x)*W, y:l.y*H});
-const sm = new Map();
-function smooth(key, l){
-  const p = sm.get(key); let o;
-  if (p && p.length === l.length) o = l.map((q,i) => { const a = p[i], k = Math.min(1, .3 + Math.hypot(q.x-a.x, q.y-a.y)*28); return {x:a.x+(q.x-a.x)*k, y:a.y+(q.y-a.y)*k, z:q.z}; });
-  else o = l.map(q => ({x:q.x, y:q.y, z:q.z}));
-  sm.set(key, o); return o;
+const disp = new Map();
+function interp(list, keyOf, dt){
+  const k = 1 - Math.exp(-dt / 55), seen = new Set();
+  for (const o of list){
+    const key = keyOf(o); seen.add(key); let cur = disp.get(key);
+    if (!cur || cur.length !== o.T.length) cur = o.T.map(q => ({x:q.x, y:q.y}));
+    else for (let i = 0; i < cur.length; i++){ cur[i].x += (o.T[i].x - cur[i].x) * k; cur[i].y += (o.T[i].y - cur[i].y) * k; }
+    disp.set(key, cur); o.p = o.P = cur;
+  }
+  return seen;
 }
-function analyze(l, lab){
+function analyze(l, lab, key){
   const w = l[0], size = dist(l[0], l[9]);
   const ext = [6,10,14,18].map((pip,i) => dist(l[[8,12,16,20][i]], w) > dist(l[pip], w) * 1.12);
   const thumb = dist(l[4], l[17]) > dist(l[3], l[17]) * 1.05 && dist(l[4], l[5]) > size * .45;
@@ -464,23 +519,24 @@ function analyze(l, lab){
   else if (ext[0] && count === 1) g = 'Zeigefinger';
   else if (thumb && ext[0] && count === 2) g = 'L-Geste';
   else g = count + ' Finger';
-  return {l, p:l.map(px), f, count, pinch, pinchR, size, g, side: lab === 'Left' ? 'Rechts' : 'Links', raised: l[0].y < .55 && l[12].y < .35};
+  const T = l.map(px);
+  return {key, l, T, p:T, P:T, f, count, pinch, pinchR, size, g, side: lab === 'Left' ? 'Rechts' : 'Links', raised: l[0].y < .55 && l[12].y < .35};
 }
 const bsPrev = {}, maskSc = {};
 function analyzeFace(l, cats, m, i){
-  const raw = {}; (cats || []).forEach(c => raw[c.categoryName] = c.score);
+  const raw = {}; (cats || []).forEach(([n, v]) => raw[n] = v);
   const prev = bsPrev[i] || {}, bs = {};
   for (const k in raw) bs[k] = (prev[k] ?? raw[k]) * .5 + raw[k] * .5;
   bsPrev[i] = bs;
-  const P = l.map(px); let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
-  for (const q of P){ if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
+  const T = l.map(px), P = T; let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
+  for (const q of T){ if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
   const g = k => bs[k] || 0, av = (a,b) => (g(a)+g(b))/2;
   const sc = {'Fröhlich':av('mouthSmileLeft','mouthSmileRight'), 'Überrascht':g('jawOpen')*.4+g('browInnerUp')*.3+av('eyeWideLeft','eyeWideRight')*.6, 'Verärgert':av('browDownLeft','browDownRight')*1.1, 'Traurig':av('mouthFrownLeft','mouthFrownRight')*1.4+g('browInnerUp')*.2, 'Kussmund':g('mouthPucker')*.9};
   let emo = 'Neutral', mx = .35; for (const k in sc) if (sc[k] > mx){ mx = sc[k]; emo = k; }
   let yaw = 0, pitch = 0, roll = 0;
   if (m){ yaw = Math.asin(Math.max(-1, Math.min(1, -m[2]))) * 57.3; pitch = Math.atan2(m[6], m[10]) * 57.3; roll = Math.atan2(m[1], m[0]) * 57.3; if (mirror){ yaw = -yaw; roll = -roll; } }
   const a = P[33], b = P[263];
-  return {i, l, P, p:k => P[k], box:{x0,y0,x1,y1}, bs, emo, yaw, pitch, roll, tilt:Math.atan2(b.y-a.y, b.x-a.x),
+  return {i, l, T, P, box:{x0,y0,x1,y1}, bs, emo, yaw, pitch, roll, tilt:Math.atan2(b.y-a.y, b.x-a.x),
     jaw:g('jawOpen'), smile:av('mouthSmileLeft','mouthSmileRight'), blinkL:g('eyeBlinkRight'), blinkR:g('eyeBlinkLeft'),
     masked:(maskSc[i] || 0) > .6, person:null};
 }
@@ -501,7 +557,7 @@ function cropFace(b, size=112){
 async function runRecognition(){
   recBusy = true;
   try {
-    const dets = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({inputSize:320, scoreThreshold:.5})).withFaceLandmarks().withFaceDescriptors();
+    const dets = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({inputSize:224, scoreThreshold:.45})).withFaceLandmarks().withFaceDescriptors();
     const now = Date.now(), out = [];
     for (const d of dets){
       const b = d.detection.box, desc = d.descriptor;
@@ -572,13 +628,12 @@ function maskCheck(){
 /* ---------- Eigene Erkennung ---------- */
 let classes = store.get('gestik-classes', []), capturing = null, lastCap = 0;
 $('#area').value = S.area; $('#area').addEventListener('change', e => { S.area = e.target.value; saveS(); });
-function roi(){
-  if (S.area !== 'kopf' || !faces.length) return undefined;
+function roiNorm(){
+  if (S.area !== 'kopf' || !faces.length) return null;
   let x0 = 1, y0 = 1, x1 = 0, y1 = 0; for (const q of faces[0].l){ x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
   const cx = (x0+x1)/2, cy = (y0+y1)/2 - (y1-y0)*.12, w = (x1-x0)*1.9, h = (y1-y0)*1.9, c = v => Math.max(0, Math.min(1, v));
-  return {regionOfInterest:{left:c(cx-w/2), top:c(cy-h/2), right:c(cx+w/2), bottom:c(cy+h/2)}};
+  return {left:c(cx-w/2), top:c(cy-h/2), right:c(cx+w/2), bottom:c(cy+h/2)};
 }
-function embed(){ try { return embedder.embed(video, roi()).embeddings[0].floatEmbedding; } catch(e){ console.warn(e); return null; } }
 function renderClasses(){
   $('#classes').innerHTML = classes.length ? classes.map(c => `<div class="cls" data-id="${esc(c.id)}"><b>${esc(c.name)}</b><span class="mute">${c.s.length}</span><button class="btn2 sm rec">Halten = aufnehmen</button><button class="btn2 sm" data-del>Löschen</button></div>`).join('') : '<div class="mute">Noch keine Klassen</div>';
   const opts = classes.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
@@ -593,17 +648,17 @@ $('#classes').addEventListener('click', e => {
 const stopCap = () => { if (!capturing) return; capturing = null; $$('.rec').forEach(b => b.classList.remove('on')); store.set('gestik-classes', classes); renderClasses(); };
 $('#classes').addEventListener('pointerdown', e => {
   const b = e.target.closest('.rec'); if (!b) return;
-  if (!embedder){ toast('Erkennung lädt noch …'); return; }
+  if (!embOK){ toast('Erkennung lädt noch …'); return; }
   capturing = classes.find(c => c.id === b.closest('.cls').dataset.id); b.classList.add('on'); b.setPointerCapture?.(e.pointerId);
 });
 ['pointerup','pointercancel','lostpointercapture'].forEach(ev => $('#classes').addEventListener(ev, stopCap));
-function capture(){
+function addSample(e){
+  if (!capturing) return;
   if (capturing.s.length >= 80){ toast('Maximal 80 Beispiele pro Klasse'); stopCap(); return; }
-  const e = embed(); if (e){ capturing.s.push(r3(e)); const row = $(`.cls[data-id="${capturing.id}"] .mute`); if (row) row.textContent = capturing.s.length; }
+  capturing.s.push(r3(e)); const row = $(`.cls[data-id="${capturing.id}"] .mute`); if (row) row.textContent = capturing.s.length;
 }
-function predict(){
+function predictFrom(e){
   const ready = classes.filter(c => c.s.length >= 3); if (ready.length < 2){ custom = null; return; }
-  const e = embed(); if (!e) return;
   const sims = []; for (const c of ready) for (const s of c.s){ let d = 0; for (let i = 0; i < e.length; i++) d += e[i]*s[i]; sims.push([d, c]); }
   sims.sort((a,b) => b[0]-a[0]);
   const votes = new Map(); let tot = 0;
@@ -611,6 +666,7 @@ function predict(){
   const sc = ready.map(c => [c, tot ? (votes.get(c) || 0)/tot : 0]).sort((a,b) => b[1]-a[1]);
   custom = {c:sc[0][0], conf:sc[0][1], sc};
   if (custom.conf > .7 && custom.c.id === S.ruleCls) fireAlarm('custom', 'Erkannt: ' + custom.c.name, custom.c.id);
+  if (tab === 'train') renderPred();
 }
 function renderPred(){
   if (!custom){ $('#pred').innerHTML = '<span class="mute">Mindestens zwei Klassen mit je 3+ Beispielen nötig</span>'; return; }
@@ -640,7 +696,7 @@ function playSound(){
   else if (S.sound === 'gong'){ tone('sine', 660, 0, 0, 1); tone('sine', 523, 0, .6, 1.4); }
   else for (let i = 0; i < 4; i++) tone('square', 1000, 0, i*.25, .14);
 }
-function snap(){ const c = document.createElement('canvas'); c.width = 192; c.height = Math.round(192*H/W); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7); }
+function snap(){ const c = document.createElement('canvas'); c.width = 192; c.height = Math.round(192*H/W); const x = c.getContext('2d'); if (mirror){ x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(video, 0, 0, c.width, c.height); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7); }
 function fireAlarm(kind, text, key=''){
   if (!S.armed || !S.rules[kind] || Date.now() < mutedUntil) return;
   const now = Date.now(), k = kind + key; if (now - (lastAlarm[k] || 0) < S.pause*1000) return;
@@ -839,27 +895,23 @@ function updateLive(){
   $('#liveHands').innerHTML = hands.length ? hands.map(h => `<div class="row"><div><b>${h.g}</b><div class="fing">${h.f.map(x => `<i class="${x?'on':''}"></i>`).join('')}</div></div><span class="mute">${h.side} · ${h.count} Finger</span></div>`).join('') : 'Keine Hand im Bild';
   if (S.objects){
     const cnt = {}; objects.forEach(o => cnt[o.n] = (cnt[o.n] || 0) + 1);
-    $('#liveObj').innerHTML = objects.length ? Object.entries(cnt).map(([n,c]) => `<div class="row"><span>${esc(n)}</span><b>${c}</b></div>`).join('') : (objDet ? 'Nichts erkannt' : 'Objekt-Erkennung lädt …');
+    $('#liveObj').innerHTML = objects.length ? Object.entries(cnt).map(([n,c]) => `<div class="row"><span>${esc(n)}</span><b>${c}</b></div>`).join('') : (objOK ? 'Nichts erkannt' : 'Objekt-Erkennung lädt …');
   }
 }
 
 /* ---------- Hauptschleife ---------- */
-let lastVT = -1, kiMs = 0, fpsN = 0, fpsT = 0, tUI = 0, tRec = 0, tMask = 0, tPred = 0, lastGest = '';
-function detect(now){
-  const seen = new Set();
-  const hr = handLM.detectForVideo(video, now);
-  hands = hr.landmarks.map((l,i) => { const lab = hr.handednesses?.[i]?.[0]?.categoryName || 'x', key = 'h' + lab + i; seen.add(key); return analyze(smooth(key, l), lab); });
-  if (!(kiMs > 30 && frame % 2)){
-    const fr = faceLM.detectForVideo(video, now);
-    faces = fr.faceLandmarks.map((l,i) => { seen.add('f'+i); return analyzeFace(smooth('f'+i, l), fr.faceBlendshapes?.[i]?.categories, fr.facialTransformationMatrixes?.[i]?.data, i); });
-  } else faces.forEach(f => seen.add('f'+f.i));
-  for (const k of sm.keys()) if (!seen.has(k)) sm.delete(k);
-  faces.forEach(f => f.person = personOf(f));
-  face = faces[0] || null;
-  if (objDet && (S.objects || (S.armed && S.rules.object)) && frame % 4 === 0){
-    objects = objDet.detectForVideo(video, now).detections.map(d => ({k:d.categories[0].categoryName, n:DE[d.categories[0].categoryName] || d.categories[0].categoryName, sc:d.categories[0].score, b:d.boundingBox}));
+let lastGest = '', tUI = 0, tRec = 0, tMask = 0, tEmb = 0, tPerf = 0, lastT = performance.now();
+function handleRes(d){
+  lastMs = lastMs * .7 + d.ms * .3; detN++;
+  if (d.hand) hands = d.hand.map((x,i) => analyze(x.l, x.lab, 'h' + x.lab + i));
+  if (d.face){ faces = d.face.map((x,i) => analyzeFace(x.l, x.bs, x.m, i)); faces.forEach(f => f.person = personOf(f)); face = faces[0] || null; }
+  if (d.obj){
+    const sx = W / d.dw, sy = H / d.dh;
+    objects = d.obj.map(o => ({k:o.k, n:DE[o.k] || o.k, sc:o.s, b:{originX:o.b.originX*sx, originY:o.b.originY*sy, width:o.b.width*sx, height:o.b.height*sy}}));
     const hit = objects.find(o => o.k === S.ruleObj); if (hit) fireAlarm('object', 'Objekt erkannt: ' + hit.n, hit.k);
-  } else if (!S.objects && !(S.armed && S.rules.object)) objects = [];
+  }
+  if (!S.objects && !(S.armed && S.rules.object)) objects = [];
+  if (d.emb){ if (d.embFor === 'cap') addSample(d.emb); else predictFrom(d.emb); }
   const gest = hands.find(h => h.g === S.ruleGest);
   if (gest && lastGest !== gest.g) fireAlarm('gesture', 'Geste erkannt: ' + gest.g);
   lastGest = gest ? gest.g : '';
@@ -868,27 +920,25 @@ function loop(){
   requestAnimationFrame(loop);
   if (!video.videoWidth) return;
   if (video.videoWidth !== W || video.videoHeight !== H) resize();
-  const now = performance.now();
-  if (coreReady && video.currentTime !== lastVT){
-    lastVT = video.currentTime; const t0 = performance.now();
-    try { detect(now); } catch(e){ console.warn(e); }
-    kiMs = kiMs*.9 + (performance.now() - t0)*.1; fpsN++;
-  }
-  frame++;
-  if (S.video){ if (mirror){ ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, W, H); ctx.restore(); } else ctx.drawImage(video, 0, 0, W, H); }
-  else { ctx.fillStyle = '#0b0d10'; ctx.fillRect(0, 0, W, H); }
+  const now = performance.now(), dt = Math.min(100, now - lastT); lastT = now; frame++;
+  pump();
+  const seen = new Set([...interp(hands, h => h.key, dt), ...interp(faces, f => 'f' + f.i, dt)]);
+  for (const k of disp.keys()) if (!seen.has(k)) disp.delete(k);
+  for (const f of faces){ let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0; for (const q of f.P){ if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; } f.box = {x0, y0, x1, y1}; }
+  ctx.clearRect(0, 0, W, H);
+  if (!S.video){ ctx.fillStyle = '#0b0d10'; ctx.fillRect(0, 0, W, H); }
   if (tab === 'extra'){ if (sub === 'fx') runFx(); else if (sub === 'game') runGame(now); else runCtrl(now); }
   else drawLive();
   if (now < alarmUntil){ ctx.strokeStyle = `rgba(220,38,38,${.55 + .45*Math.sin(now/110)})`; ctx.lineWidth = 8*sc(); ctx.strokeRect(4, 4, W-8, H-8); }
-  if (now - fpsT > 1000){ $('#perf').textContent = coreReady ? `${fpsN} FPS · KI ${Math.round(kiMs)} ms` : 'KI lädt …'; fpsN = 0; fpsT = now; }
+  if (now - tPerf > 1000){ $('#perf').textContent = coreReady ? `Erkennung ${detN}× pro Sek. · ${Math.round(lastMs)} ms` : 'KI lädt …'; detN = 0; tPerf = now; }
   if (!coreReady) return;
-  if (recReady && !recBusy && now - tRec > 700 && (faces.length || recog.length)){ tRec = now; runRecognition(); }
-  if (now - tMask > 400){ tMask = now; try { maskCheck(); } catch(e){} }
-  if (embedder){
-    if (capturing && now - lastCap > 120){ lastCap = now; capture(); }
-    else if (!capturing && now - tPred > 350 && (tab === 'train' || tab === 'live' || (S.armed && S.rules.custom))){ tPred = now; predict(); if (tab === 'train') renderPred(); }
+  if (recReady && !recBusy && now - tRec > 1500 && (faces.length || recog.length)){ tRec = now; runRecognition(); }
+  if (now - tMask > 500){ tMask = now; try { maskCheck(); } catch(e){} }
+  if (embOK && !embWant){
+    if (capturing && now - tEmb > 150){ tEmb = now; embWant = 'cap'; }
+    else if (!capturing && now - tEmb > 450 && (tab === 'train' || tab === 'live' || (S.armed && S.rules.custom))){ tEmb = now; embWant = 'pred'; }
   }
-  if (now - tUI > 250 && tab === 'live'){ tUI = now; updateLive(); }
+  if (now - tUI > 300 && tab === 'live'){ tUI = now; updateLive(); }
 }
 pillState();
 </script>
