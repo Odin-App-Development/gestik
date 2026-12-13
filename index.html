@@ -256,6 +256,9 @@ async function make(Cls, fs, opts){
 
 let loaded = false, running = false, mirror = true, peer;
 const st = $('#status');
+const ICE = {config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'turn:eu-0.turn.peerjs.com:3478',username:'peerjs',credential:'peerjsp'},{urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},{urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}]}};
+const ICE_TXT = {new:'Verbindung startet …',checking:'Verbindung wird aufgebaut …',connected:'Verbunden',completed:'Verbunden',disconnected:'Verbindung unterbrochen',failed:'Verbindung blockiert – Firewall oder Netzwerk lässt das Bild nicht durch',closed:'Verbindung beendet'};
+function watchIce(call, show){ let last=''; const t=setInterval(()=>{ const s=call.peerConnection?.iceConnectionState; if(s && s!==last){ last=s; show(s); } if(s==='closed') clearInterval(t); },400); }
 function resize(){ W = cv.width = video.videoWidth; H = cv.height = video.videoHeight; }
 async function loadModels(){
   if (loaded) return;
@@ -294,7 +297,7 @@ $('#phoneBtn').addEventListener('click', () => {
   if (location.protocol !== 'https:'){ st.textContent = 'Handy als Kamera geht nur, wenn die Seite online ist (z. B. über GitHub Pages).'; return; }
   if (peer && peer.id && !peer.destroyed){ $('#qrBox').style.display = 'block'; return; }
   st.textContent = 'Verbindung wird vorbereitet …';
-  peer = new Peer();
+  peer = new Peer(ICE);
   peer.on('open', id => {
     const url = location.href.split('#')[0] + '#phone-' + id;
     const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
@@ -304,7 +307,8 @@ $('#phoneBtn').addEventListener('click', () => {
   });
   peer.on('connection', conn => conn.on('data', d => { if (d && d.facing) mirror = d.facing === 'user'; }));
   peer.on('call', call => {
-    call.answer();
+    call.answer(); toast('Handy meldet sich …'); st.textContent = 'Handy meldet sich …';
+    watchIce(call, s => { st.textContent = 'Handy: ' + ICE_TXT[s]; if (s==='failed') toast('Verbindung blockiert'); });
     call.on('stream', s => { s._remote = true; st.textContent = 'Handy verbunden – lade …'; useStream(s).then(() => toast('Handy verbunden')); });
     call.on('close', () => toast('Handy getrennt'));
   });
@@ -326,12 +330,12 @@ if (location.hash.startsWith('#phone-')){
       ps.textContent = 'Kamera wird gestartet …'; await cam();
       try { await navigator.wakeLock?.request('screen'); } catch(e){}
       ps.textContent = 'Verbinde mit dem PC …';
-      pp = new Peer();
+      pp = new Peer(ICE);
       pp.on('open', () => {
         conn = pp.connect(hostId); conn.on('open', () => conn.send({facing}));
         call = pp.call(hostId, stream);
-        ps.textContent = 'Verbunden – schau jetzt auf deinen PC';
-        $('#pGo').textContent = 'Verbunden'; $('#pGo').disabled = true;
+        $('#pGo').disabled = true; ps.textContent = 'Warte auf den PC …';
+        watchIce(call, s => { ps.textContent = (s==='connected'||s==='completed') ? 'Verbunden – schau jetzt auf deinen PC' : ICE_TXT[s]; $('#pGo').textContent = (s==='connected'||s==='completed') ? 'Verbunden' : 'Verbinde …'; if (s==='failed'){ $('#pGo').disabled=false; $('#pGo').textContent='Nochmal versuchen'; } });
       });
       pp.on('error', e => ps.textContent = 'Fehler: ' + e.type + ' – QR-Code neu scannen');
     } catch(err){ ps.textContent = err.name === 'NotAllowedError' ? 'Kamera wurde nicht erlaubt.' : 'Fehler: ' + (err.message || err); }
