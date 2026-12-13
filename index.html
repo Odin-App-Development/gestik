@@ -359,7 +359,7 @@ let worker, wBusy = false, coreReady = false, coreLoading = false, recReady = fa
 let lastMs = 0, detN = 0, alt = 0, objTick = 0, embWant = null, started = false;
 function loadCore(){
   if (coreLoading) return; coreLoading = true; setPill('KI lädt …');
-  worker = new Worker(URL.createObjectURL(new Blob([WORKER], {type:'text/javascript'})), {type:'module'});
+  worker = new Worker(URL.createObjectURL(new Blob([WORKER], {type:'text/javascript'})));
   worker.onmessage = e => {
     const d = e.data;
     if (d.type === 'ready'){ coreReady = true; pillState(); }
