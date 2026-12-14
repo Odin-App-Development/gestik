@@ -34,6 +34,9 @@ main{max-width:1440px;margin:auto;padding:20px 24px 32px;display:grid;grid-templ
 .stage{position:relative;border-radius:12px;overflow:hidden;background:#0b0d10;aspect-ratio:16/9}
 .stage.boot{aspect-ratio:auto;min-height:560px}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage.v3 canvas{cursor:grab}
+.stage.v3 canvas:active{cursor:grabbing}
+.stage.dark{background:#000}
 #vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #vid.mir{transform:scaleX(-1)}
 #vid.off{opacity:0}
@@ -126,6 +129,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .score{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:8px}
 .score b{display:block;font-size:24px}.score span{font-size:12px;color:var(--mute)}
 .scenes{display:flex;gap:6px}.scenes i{flex:1;height:26px;border-radius:6px;opacity:.3}.scenes i.on{opacity:1;outline:2px solid var(--ink);outline-offset:2px}
+.thing{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.thing:first-child{border-top:0}
+.sw input[type=time]{border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:13px}
 ul.help{margin:0;padding-left:18px;color:var(--mute);font-size:13px}ul.help li{margin:3px 0}ul.help b{color:var(--ink);font-weight:600}
 
 #phoneUI{display:none;position:fixed;inset:0;background:#000;flex-direction:column}
@@ -174,13 +179,22 @@ body.phone #phoneUI{display:flex}
   </div>
 
   <div class="tools" id="tools">
+    <span class="lbl">Ansicht</span>
+    <div class="seg" id="viewSeg"><button data-v="kamera">Kamera</button><button data-v="schwarz">Schwarz</button><button data-v="pip">Schwarz + Kamera</button><button data-v="3d">3D</button></div>
     <span class="lbl">Gesicht</span>
-    <div class="seg" id="meshSeg"><button data-v="aus">Aus</button><button data-v="punkte">Punkte</button><button data-v="netz">Netz</button><button data-v="konturen">Konturen</button></div>
-    <button class="tg" data-k="hands">Hände</button>
+    <div class="seg" id="meshSeg"><button data-v="aus">Aus</button><button data-v="detail">Detail</button><button data-v="netz">Netz</button><button data-v="punkte">Punkte</button><button data-v="konturen">Konturen</button></div>
+    <span class="lbl">Hände</span>
+    <div class="seg" id="handSeg"><button data-v="aus">Aus</button><button data-v="modell">Modell</button><button data-v="skelett">Skelett</button></div>
     <button class="tg" data-k="names">Namen</button>
+    <button class="tg" data-k="things">Gegenstände</button>
     <button class="tg" data-k="objects">Objekte</button>
-    <button class="tg" data-k="video">Video</button>
     <button class="tg" data-k="mirror">Spiegeln</button>
+  </div>
+  <div class="tools" id="tools3d" hidden>
+    <span class="lbl">Blickwinkel</span>
+    <div class="seg" id="angSeg"><button data-a="0,0" class="on">Vorne</button><button data-a="-70,0">Links</button><button data-a="70,0">Rechts</button><button data-a="0,-60">Oben</button><button data-a="0,50">Unten</button></div>
+    <button class="tg" id="spin">Automatisch drehen</button>
+    <span class="lbl">oder im Bild mit der Maus ziehen</span>
   </div>
 </section>
 
@@ -189,6 +203,7 @@ body.phone #phoneUI{display:flex}
   <div class="panel on" data-p="live">
     <div class="card"><h3>Erkannt</h3><div class="chips" id="chips"></div></div>
     <div class="card"><h3>Gesichter im Bild <small id="faceCount"></small></h3><div id="liveFaces" class="mute">Kein Gesicht im Bild</div></div>
+    <div class="card"><h3>Gegenstände <small id="thingState">aus</small></h3><div id="liveThings" class="mute">Nichts erkannt</div></div>
     <div class="card"><h3>Hände</h3><div id="liveHands" class="mute">Keine Hand im Bild</div></div>
     <div class="card" id="liveObjCard" hidden><h3>Objekte</h3><div id="liveObj" class="mute">Nichts erkannt</div></div>
   </div>
@@ -228,20 +243,29 @@ body.phone #phoneUI{display:flex}
   <div class="panel" data-p="alarm">
     <div class="card">
       <label class="sw" id="armSw"><span><b>Alarmanlage scharf</b><small>Nur wenn an, werden Alarme ausgelöst</small></span><input type="checkbox" id="armed"></label>
+      <button class="btn2" id="testAlarm" style="width:100%;margin-top:8px">Alarm testen</button>
     </div>
     <div class="card"><h3>Alarm auslösen, wenn …</h3>
       <label class="sw"><span>ein Gesicht mit Markierung „Alarm“ erkannt wird</span><input type="checkbox" data-r="known"></label>
       <label class="sw"><span>ein nicht vertrautes Gesicht auftaucht<small>Alle Gesichter, die nicht „Vertraut“ sind</small></span><input type="checkbox" data-r="unknown"></label>
-      <label class="sw"><span>ein Gesicht verdeckt ist<small>Maske oder Schal – geschätzt über die Farben im Gesicht</small></span><input type="checkbox" data-r="masked"></label>
+      <label class="sw"><span>ein Gesicht verdeckt ist<small>Maske oder Schal</small></span><input type="checkbox" data-r="masked"></label>
+      <label class="sw"><span>ein Gegenstand erkannt wird<small>In der Hand oder am Kopf, z. B. Stift oder Kopfhörer</small><select id="ruleThing"></select></span><input type="checkbox" data-r="thing"></label>
+      <label class="sw"><span>ein Objekt im Bild ist<br><select id="ruleObj"></select></span><input type="checkbox" data-r="object"></label>
       <label class="sw"><span>eigene Erkennung meldet<br><select id="ruleCls"></select></span><input type="checkbox" data-r="custom"></label>
-      <label class="sw"><span>ein Objekt erkannt wird<br><select id="ruleObj"></select></span><input type="checkbox" data-r="object"></label>
-      <label class="sw"><span>eine bestimmte Geste gemacht wird<br><select id="ruleGest"><option>Daumen hoch</option><option>Peace</option><option>Faust</option><option>Hand offen</option><option>Zeigefinger</option></select></span><input type="checkbox" data-r="gesture"></label>
+      <label class="sw"><span>eine Geste gemacht wird<br><select id="ruleGest"><option>Daumen hoch</option><option>Peace</option><option>Faust</option><option>Hand offen</option><option>Zeigefinger</option></select></span><input type="checkbox" data-r="gesture"></label>
     </div>
-    <div class="card"><h3>Ton</h3>
-      <div class="sw"><span>Signal</span><select id="sound"><option value="sirene">Sirene</option><option value="gong">Gong</option><option value="piep">Piepen</option></select></div>
+    <div class="card"><h3>Genauigkeit & Zeitplan</h3>
+      <div class="sw"><span>Erst auslösen nach<small>So lange muss es erkannt werden – weniger Fehlalarme</small></span><select id="confirm"><option value="0">sofort</option><option value="1">1 Sekunde</option><option value="3">3 Sekunden</option><option value="5">5 Sekunden</option></select></div>
       <div class="sw"><span>Pause zwischen Alarmen</span><select id="pause"><option value="5">5 Sekunden</option><option value="10">10 Sekunden</option><option value="30">30 Sekunden</option><option value="60">1 Minute</option></select></div>
+      <label class="sw"><span>Nur zu bestimmten Zeiten<small>z. B. nachts</small></span><input type="checkbox" id="schedOn"></label>
+      <div class="sw"><span>von <input type="time" id="schedFrom"> bis <input type="time" id="schedTo"></span></div>
+    </div>
+    <div class="card"><h3>Ton & Meldung</h3>
+      <div class="sw"><span>Signal</span><select id="sound"><option value="sirene">Sirene</option><option value="gong">Gong</option><option value="piep">Piepen</option></select></div>
       <div class="sw" style="display:block"><span>Lautstärke</span><input type="range" id="vol" min="0" max="100"></div>
-      <button class="btn2" id="testSound" style="width:100%;margin-top:6px">Ton testen</button>
+      <label class="sw"><span>Sprachansage<small>Sagt laut, was erkannt wurde</small></span><input type="checkbox" id="speak"></label>
+      <label class="sw"><span>Windows-Benachrichtigung<small>Auch wenn das Fenster im Hintergrund ist</small></span><input type="checkbox" id="notify"></label>
+      <button class="btn2" id="testSound" style="width:100%;margin-top:6px">Nur Ton testen</button>
     </div>
     <div class="card"><h3>Verlauf <button class="btn2 sm" id="clearLog">Leeren</button></h3><div id="log" class="mute">Noch keine Alarme</div></div>
   </div>
@@ -287,9 +311,13 @@ const store = {
   get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ toast('Speicher voll – bitte alte Gesichter löschen'); return false; } }
 };
-const S = Object.assign({mesh:'netz', hands:true, names:true, objects:false, video:true, mirror:true, autoRem:true, armed:false,
-  rules:{known:true, unknown:false, masked:false, custom:false, object:false, gesture:false},
-  ruleCls:'', ruleObj:'person', ruleGest:'Daumen hoch', sound:'sirene', pause:10, vol:70, area:'kopf'}, store.get('gestik-s', {}));
+const S = Object.assign({mesh:'detail', hand:'modell', view:'kamera', names:true, things:true, objects:false, mirror:true, autoRem:true, armed:false,
+  rules:{known:true, unknown:false, masked:false, custom:false, object:false, gesture:false, thing:false},
+  ruleCls:'', ruleObj:'person', ruleGest:'Daumen hoch', ruleThing:'Stift', sound:'sirene', pause:10, vol:70, area:'kopf',
+  confirm:1, schedOn:false, schedFrom:'22:00', schedTo:'07:00', speak:true, notify:false}, store.get('gestik-s', {}));
+if ('hands' in S){ S.hand = S.hands === false ? 'aus' : (S.hand || 'modell'); delete S.hands; delete S.video; }
+if (S.mesh === undefined) S.mesh = 'detail';
+const dark = () => S.view !== 'kamera';
 const saveS = () => store.set('gestik-s', S);
 let mirror = S.mirror;
 
@@ -311,16 +339,35 @@ $('#subSeg').addEventListener('click', e => {
   $$('[data-sub]').forEach(c => c.hidden = c.dataset.sub !== sub);
 });
 function renderTools(){
+  $$('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
   $$('#meshSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === S.mesh));
+  $$('#handSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === S.hand));
   $$('#tools .tg').forEach(b => b.classList.toggle('on', !!S[b.dataset.k]));
   $('#liveObjCard').hidden = !S.objects;
-  video.classList.toggle('off', !S.video);
+  $('#tools3d').hidden = S.view !== '3d';
+  video.classList.toggle('off', dark());
+  $('#stage').classList.toggle('dark', dark());
+  $('#stage').classList.toggle('v3', S.view === '3d');
 }
-$('#meshSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.mesh = b.dataset.v; saveS(); renderTools(); });
-$$('#tools .tg').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k; S[k] = !S[k]; if (k === 'mirror') setMirror(S.mirror); saveS(); renderTools(); }));
+for (const [id, key] of [['#viewSeg','view'], ['#meshSeg','mesh'], ['#handSeg','hand']])
+  $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[key] = b.dataset.v; saveS(); renderTools(); });
+$$('#tools .tg').forEach(b => b.addEventListener('click', () => { const k = b.dataset.k; S[k] = !S[k]; if (k === 'mirror') setMirror(S.mirror); if (k === 'things' && S.things && started) loadClip(); saveS(); renderTools(); }));
 function setMirror(m){ mirror = m; video.classList.toggle('mir', mirror); }
 setMirror(mirror);
 renderTools();
+
+/* ---------- 3D-Ansicht ---------- */
+let yaw = 0, pitch = 0, tYaw = 0, tPitch = 0, spin = false, drag = null;
+$('#angSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const [y, p] = b.dataset.a.split(',').map(Number); tYaw = y * Math.PI/180; tPitch = p * Math.PI/180; spin = false; $('#spin').classList.remove('on'); $$('#angSeg button').forEach(x => x.classList.toggle('on', x === b)); });
+$('#spin').addEventListener('click', () => { spin = !spin; $('#spin').classList.toggle('on', spin); });
+cv.addEventListener('pointerdown', e => { if (S.view !== '3d') return; drag = {x:e.clientX, y:e.clientY, yaw:tYaw, pitch:tPitch}; cv.setPointerCapture(e.pointerId); spin = false; $('#spin').classList.remove('on'); $$('#angSeg button').forEach(x => x.classList.remove('on')); });
+cv.addEventListener('pointermove', e => { if (!drag) return; tYaw = drag.yaw + (e.clientX - drag.x) * .01; tPitch = Math.max(-1.4, Math.min(1.4, drag.pitch - (e.clientY - drag.y) * .01)); });
+['pointerup','pointercancel'].forEach(ev => cv.addEventListener(ev, () => drag = null));
+function rot(P){
+  let cx = 0, cy = 0, cz = 0; for (const q of P){ cx += q.x; cy += q.y; cz += q.z || 0; } cx /= P.length; cy /= P.length; cz /= P.length;
+  const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return P.map(q => { const x = q.x - cx, y = q.y - cy, z = (q.z || 0) - cz, x1 = cyw*x + syw*z, z1 = -syw*x + cyw*z; return {x:cx + x1, y:cy + cp*y - sp*z1, z:sp*y + cp*z1}; });
+}
 
 /* ---------- Modelle (laufen in einem eigenen Hintergrund-Thread) ---------- */
 const WORKER = `
@@ -335,7 +382,7 @@ self.onmessage = async e => {
   if (d.type === 'init'){
     try {
       const m = await import(V); const fs = await m.FilesetResolver.forVisionTasks(V + '/wasm');
-      face = await make(m.FaceLandmarker, fs, {baseOptions:{modelAssetPath:MP+'face_landmarker/face_landmarker/float16/1/face_landmarker.task'}, runningMode:'VIDEO', numFaces:4, outputFaceBlendshapes:true, outputFacialTransformationMatrixes:true});
+      face = await make(m.FaceLandmarker, fs, {baseOptions:{modelAssetPath:MP+'face_landmarker/face_landmarker/float16/1/face_landmarker.task'}, runningMode:'VIDEO', numFaces:2, outputFaceBlendshapes:true, outputFacialTransformationMatrixes:true});
       hand = await make(m.HandLandmarker, fs, {baseOptions:{modelAssetPath:MP+'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'}, runningMode:'VIDEO', numHands:2, minHandDetectionConfidence:.6, minTrackingConfidence:.5});
       postMessage({type:'ready'});
       try { obj = await make(m.ObjectDetector, fs, {baseOptions:{modelAssetPath:MP+'object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite'}, runningMode:'VIDEO', scoreThreshold:.45, maxResults:8}); } catch(e){}
@@ -383,15 +430,109 @@ async function loadRecognition(){
 async function pump(){
   if (!coreReady || wBusy || video.readyState < 2) return;
   wBusy = true;
-  const dw = 480, dh = Math.round(480 * H / W);
+  const slow = lastMs > 90, dw = slow ? 320 : 480, dh = Math.round(dw * H / W);
   let bmp; try { bmp = await createImageBitmap(video, {resizeWidth:dw, resizeHeight:dh, resizeQuality:'low'}); } catch(e){ wBusy = false; return; }
-  const needHand = S.hands || tab === 'extra' || (S.armed && S.rules.gesture);
+  const needHand = S.hand !== 'aus' || S.things || tab === 'extra' || (S.armed && (S.rules.gesture || S.rules.thing));
   let want = {face:true, hand:needHand};
   if (needHand && lastMs > 60){ alt ^= 1; want = alt ? {face:true} : {hand:true}; }
   if (objOK && (S.objects || (S.armed && S.rules.object)) && ++objTick % 6 === 0) want = {obj:true};
   let roi = null;
   if (embOK && embWant){ want.emb = embWant; embWant = null; roi = roiNorm(); }
   worker.postMessage({type:'frame', bmp, ts:performance.now(), want, roi, dw, dh}, [bmp]);
+}
+
+/* ---------- Gegenstände (CLIP, eigener Hintergrund-Thread) ---------- */
+const HAND_SET = [['a photo of a hand holding a pen','Stift'],['a photo of a hand holding a pencil','Bleistift'],['a photo of a hand holding a marker','Marker'],['a photo of a hand holding headphones','Kopfhörer'],['a photo of a hand holding earbuds','Kopfhörer'],['a photo of a hand holding a smartphone','Handy'],['a photo of a hand holding a cup','Tasse'],['a photo of a hand holding a bottle','Flasche'],['a photo of a hand holding a book','Buch'],['a photo of a hand holding a remote control','Fernbedienung'],['a photo of a hand holding a key','Schlüssel'],['a photo of a hand holding scissors','Schere'],['a photo of a hand holding a toothbrush','Zahnbürste'],['a photo of a hand holding a computer mouse','Maus'],['a photo of a hand holding a game controller','Controller'],['a photo of a hand holding a spoon','Löffel'],['a photo of a hand holding an apple','Apfel'],['a photo of a hand holding a banana','Banane'],['a photo of a hand holding a coin','Münze'],['a photo of a hand holding a card','Karte'],['a photo of a hand holding a lighter','Feuerzeug'],['a photo of a hand holding a toy','Spielzeug'],['a photo of a hand holding a knife','Messer'],['a photo of an empty hand','—'],['a photo of an open hand','—'],['a photo of a hand making a gesture','—']];
+const HEAD_SET = [['a photo of a person wearing headphones','Kopfhörer'],['a photo of a person wearing a face mask','Maske'],['a photo of a person wearing glasses','Brille'],['a photo of a person wearing sunglasses','Sonnenbrille'],['a photo of a person wearing a cap','Mütze'],['a photo of a person wearing a hood','Kapuze'],['a photo of a person wearing a scarf over the face','Maske'],['a photo of a person\'s face','—'],['a close-up photo of a face','—']];
+const CLIPW = `
+import { AutoTokenizer, CLIPTextModelWithProjection, AutoProcessor, CLIPVisionModelWithProjection, RawImage, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.1.2';
+env.allowLocalModels = false;
+const ID = 'Xenova/clip-vit-base-patch32';
+let proc, vis; const sets = {};
+const norm = a => { let s = 0; for (const v of a) s += v*v; s = Math.sqrt(s) || 1; return a.map(v => v/s); };
+self.onmessage = async e => {
+  const d = e.data;
+  if (d.type === 'init'){
+    try {
+      const tok = await AutoTokenizer.from_pretrained(ID);
+      const text = await CLIPTextModelWithProjection.from_pretrained(ID, {dtype:'q8'});
+      for (const k of Object.keys(d.sets)){
+        const list = d.sets[k], inp = tok(list.map(x => x[0]), {padding:true, truncation:true});
+        const out = await text(inp), dim = out.text_embeds.dims[1], arr = out.text_embeds.data;
+        sets[k] = list.map((x,i) => ({de:x[1], e:norm(Array.from(arr.slice(i*dim, (i+1)*dim)))}));
+      }
+      postMessage({type:'step', msg:'Bild-Modell lädt …'});
+      proc = await AutoProcessor.from_pretrained(ID);
+      vis = await CLIPVisionModelWithProjection.from_pretrained(ID, {dtype:'q8'});
+      postMessage({type:'ready'});
+    } catch(err){ postMessage({type:'error', msg:String(err)}); }
+    return;
+  }
+  if (d.type === 'crops'){
+    const res = [], t0 = performance.now();
+    for (const c of d.crops){
+      try {
+        const oc = new OffscreenCanvas(c.bmp.width, c.bmp.height), x = oc.getContext('2d'); x.drawImage(c.bmp, 0, 0); c.bmp.close();
+        const id = x.getImageData(0, 0, oc.width, oc.height);
+        const img = new RawImage(id.data, oc.width, oc.height, 4).rgb();
+        const out = await vis(await proc(img)), ie = norm(Array.from(out.image_embeds.data));
+        const S = sets[c.set], lg = S.map(s => 100 * s.e.reduce((a, v, i) => a + v*ie[i], 0)), mx = Math.max(...lg), ex = lg.map(v => Math.exp(v - mx)), sum = ex.reduce((a,b) => a + b, 0);
+        const agg = {}; S.forEach((s,i) => agg[s.de] = (agg[s.de] || 0) + ex[i]/sum);
+        res.push({id:c.id, set:c.set, top:Object.entries(agg).sort((a,b) => b[1]-a[1]).slice(0,3)});
+      } catch(err){ res.push({id:c.id, err:String(err)}); }
+    }
+    postMessage({type:'res', res, ms:performance.now() - t0});
+  }
+};`;
+let clipW, clipReady = false, clipBusy = false, clipLoading = false, tClip = 0;
+const things = {hand:{}, head:null};
+const setThing = t => $('#thingState').textContent = t;
+function loadClip(){
+  if (clipLoading) return; clipLoading = true; setThing('lädt einmalig ca. 150 MB …');
+  clipW = new Worker(URL.createObjectURL(new Blob([CLIPW], {type:'text/javascript'})), {type:'module'});
+  clipW.onmessage = e => {
+    const d = e.data;
+    if (d.type === 'ready'){ clipReady = true; setThing('aktiv'); }
+    else if (d.type === 'step') setThing(d.msg);
+    else if (d.type === 'error'){ console.error(d.msg); setThing('konnte nicht geladen werden'); }
+    else if (d.type === 'res'){ clipBusy = false; handleClip(d.res); }
+  };
+  clipW.postMessage({type:'init', sets:{hand:HAND_SET, head:HEAD_SET}});
+}
+const toVid = r => ({sx: mirror ? W - r.x - r.w : r.x, sy: r.y, sw: r.w, sh: r.h});
+function clampRect(cx, cy, w, h){ w = Math.min(w, W); h = Math.min(h, H); return {x:Math.max(0, Math.min(W - w, cx - w/2)), y:Math.max(0, Math.min(H - h, cy - h/2)), w, h}; }
+function handRect(h){
+  const P = h.T; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of P){ x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+  const c = [5,9,13,17,8,12,4].reduce((a, i) => ({x:a.x + P[i].x/7, y:a.y + P[i].y/7}), {x:0, y:0}), sz = Math.max(x1 - x0, y1 - y0) * 1.7;
+  return clampRect(c.x, c.y, sz, sz);
+}
+async function clipPump(now){
+  if (!clipReady || clipBusy || !S.things || now - tClip < (lastMs > 90 ? 2500 : 1300)) return;
+  const jobs = [];
+  hands.slice(0, 2).forEach(h => jobs.push({id:h.key, set:'hand', r:handRect(h)}));
+  if (faces[0]){ const b = faces[0].box, w = (b.x1 - b.x0) * 2, hh = (b.y1 - b.y0) * 2; jobs.push({id:'head', set:'head', r:clampRect((b.x0 + b.x1)/2, (b.y0 + b.y1)/2 - hh*.05, Math.max(w, hh), Math.max(w, hh))}); }
+  if (!jobs.length) return;
+  tClip = now; clipBusy = true;
+  try {
+    const crops = [];
+    for (const j of jobs){ const v = toVid(j.r); if (v.sw < 20 || v.sh < 20) continue; crops.push({id:j.id, set:j.set, bmp:await createImageBitmap(video, v.sx, v.sy, v.sw, v.sh, {resizeWidth:224, resizeHeight:224})}); j.done = true; }
+    clipPump.jobs = Object.fromEntries(jobs.map(j => [j.id, j.r]));
+    if (!crops.length){ clipBusy = false; return; }
+    clipW.postMessage({type:'crops', crops}, crops.map(c => c.bmp));
+  } catch(e){ clipBusy = false; }
+}
+function handleClip(res){
+  const now = performance.now();
+  for (const r of res){
+    if (r.err){ console.warn(r.err); continue; }
+    const [label, p] = r.top[0], hit = label !== '—' && p > .4 ? {label, p, t:now, r:clipPump.jobs?.[r.id]} : null;
+    if (r.set === 'head') things.head = hit;
+    else if (hit) things.hand[r.id] = hit; else delete things.hand[r.id];
+    if (hit){
+      fireAlarm('thing', (r.set === 'head' ? 'Am Kopf erkannt: ' : 'In der Hand erkannt: ') + label, label, label === S.ruleThing);
+      if (r.set === 'head' && label === 'Maske') fireAlarm('masked', 'Maske erkannt', 'clip');
+    }
+  }
 }
 
 /* ---------- Kamera / Handy ---------- */
@@ -410,7 +551,7 @@ async function useStream(stream, label, m){
   $('#start').style.display = 'none'; $('#stage').classList.remove('boot');
   $('#src').hidden = $('#perf').hidden = false; $('#src').textContent = label + ' · wechseln';
   if (!running){ running = true; requestAnimationFrame(loop); }
-  started = true; loadCore();
+  started = true; loadCore(); if (S.things) loadClip();
 }
 $('#go').addEventListener('click', async () => {
   try {
@@ -490,14 +631,14 @@ if (location.hash.startsWith('#phone-')){
 const HC = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 const TIPS = [4,8,12,16,20];
 const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
-const px = l => ({x:(mirror ? 1-l.x : l.x)*W, y:l.y*H});
+const px = l => ({x:(mirror ? 1-l.x : l.x)*W, y:l.y*H, z:(l.z || 0)*W});
 const disp = new Map();
 function interp(list, keyOf, dt){
   const k = 1 - Math.exp(-dt / 55), seen = new Set();
   for (const o of list){
     const key = keyOf(o); seen.add(key); let cur = disp.get(key);
-    if (!cur || cur.length !== o.T.length) cur = o.T.map(q => ({x:q.x, y:q.y}));
-    else for (let i = 0; i < cur.length; i++){ cur[i].x += (o.T[i].x - cur[i].x) * k; cur[i].y += (o.T[i].y - cur[i].y) * k; }
+    if (!cur || cur.length !== o.T.length) cur = o.T.map(q => ({x:q.x, y:q.y, z:q.z}));
+    else for (let i = 0; i < cur.length; i++){ cur[i].x += (o.T[i].x - cur[i].x) * k; cur[i].y += (o.T[i].y - cur[i].y) * k; cur[i].z += (o.T[i].z - cur[i].z) * k; }
     disp.set(key, cur); o.p = o.P = cur;
   }
   return seen;
@@ -557,7 +698,7 @@ function cropFace(b, size=112){
 async function runRecognition(){
   recBusy = true;
   try {
-    const dets = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({inputSize:224, scoreThreshold:.45})).withFaceLandmarks().withFaceDescriptors();
+    const dets = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({inputSize:lastMs > 90 ? 160 : 224, scoreThreshold:.45})).withFaceLandmarks().withFaceDescriptors();
     const now = Date.now(), out = [];
     for (const d of dets){
       const b = d.detection.box, desc = d.descriptor;
@@ -665,7 +806,7 @@ function predictFrom(e){
   for (const [d, c] of sims.slice(0, 7)){ const w = Math.max(0, d); votes.set(c, (votes.get(c) || 0) + w); tot += w; }
   const sc = ready.map(c => [c, tot ? (votes.get(c) || 0)/tot : 0]).sort((a,b) => b[1]-a[1]);
   custom = {c:sc[0][0], conf:sc[0][1], sc};
-  if (custom.conf > .7 && custom.c.id === S.ruleCls) fireAlarm('custom', 'Erkannt: ' + custom.c.name, custom.c.id);
+  if (custom.conf > .7) fireAlarm('custom', 'Erkannt: ' + custom.c.name, custom.c.id, custom.c.id === S.ruleCls);
   if (tab === 'train') renderPred();
 }
 function renderPred(){
@@ -685,7 +826,10 @@ document.addEventListener('pointerdown', audio, {once:true});
 $('#armed').checked = S.armed;
 $('#armed').addEventListener('change', e => { S.armed = e.target.checked; saveS(); pillState(); toast(S.armed ? 'Alarmanlage scharf' : 'Alarmanlage aus'); });
 $$('[data-r]').forEach(i => { i.checked = !!S.rules[i.dataset.r]; i.addEventListener('change', () => { S.rules[i.dataset.r] = i.checked; saveS(); if (i.dataset.r === 'object' && i.checked) toast('Objekt-Erkennung läuft jetzt mit'); }); });
-['ruleCls','ruleObj','ruleGest','sound','pause','vol'].forEach(k => { const e = $('#' + k); if (S[k] !== undefined && S[k] !== '') e.value = S[k]; e.addEventListener('change', () => { S[k] = e.type === 'range' || k === 'pause' ? +e.value : e.value; saveS(); }); });
+$('#ruleThing').innerHTML = [...new Set([...HAND_SET, ...HEAD_SET].map(x => x[1]).filter(x => x !== '—'))].sort((a,b) => a.localeCompare(b, 'de')).map(x => `<option>${x}</option>`).join('');
+['ruleCls','ruleObj','ruleGest','ruleThing','sound','pause','vol','confirm','schedFrom','schedTo'].forEach(k => { const e = $('#' + k); if (S[k] !== undefined && S[k] !== '') e.value = S[k]; e.addEventListener('change', () => { S[k] = ['vol','pause','confirm'].includes(k) ? +e.value : e.value; saveS(); }); });
+['schedOn','speak','notify'].forEach(k => { const e = $('#' + k); e.checked = !!S[k]; e.addEventListener('change', async () => { S[k] = e.checked; if (k === 'notify' && e.checked && window.Notification && Notification.permission !== 'granted'){ const p = await Notification.requestPermission(); if (p !== 'granted'){ S.notify = e.checked = false; toast('Benachrichtigungen wurden nicht erlaubt'); } } saveS(); }); });
+$('#testAlarm').addEventListener('click', () => { audio(); triggerAlarm('Testalarm'); });
 $('#testSound').addEventListener('click', () => { audio(); playSound(); });
 $('#mute').addEventListener('click', () => { mutedUntil = Date.now() + 60000; $('#alarm').classList.remove('show'); toast('Alarme 1 Minute stumm'); });
 $('#clearLog').addEventListener('click', () => { log = []; store.set('gestik-log', log); renderLog(); });
@@ -696,13 +840,27 @@ function playSound(){
   else if (S.sound === 'gong'){ tone('sine', 660, 0, 0, 1); tone('sine', 523, 0, .6, 1.4); }
   else for (let i = 0; i < 4; i++) tone('square', 1000, 0, i*.25, .14);
 }
-function snap(){ const c = document.createElement('canvas'); c.width = 192; c.height = Math.round(192*H/W); const x = c.getContext('2d'); if (mirror){ x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(video, 0, 0, c.width, c.height); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7); }
-function fireAlarm(kind, text, key=''){
-  if (!S.armed || !S.rules[kind] || Date.now() < mutedUntil) return;
-  const now = Date.now(), k = kind + key; if (now - (lastAlarm[k] || 0) < S.pause*1000) return;
-  lastAlarm[k] = now; alarmUntil = performance.now() + 4000;
+function snap(){ const c = document.createElement('canvas'); c.width = 192; c.height = Math.round(192*H/W); const x = c.getContext('2d'); if (!dark()){ if (mirror){ x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(video, 0, 0, c.width, c.height); x.setTransform(1, 0, 0, 1, 0, 0); } else { x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); } x.drawImage(cv, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7); }
+const pend = {};
+function inSchedule(){
+  if (!S.schedOn) return true;
+  const d = new Date(), m = d.getHours()*60 + d.getMinutes(), t = v => { const [h, mm] = String(v || '0:0').split(':').map(Number); return h*60 + (mm || 0); }, a = t(S.schedFrom), b = t(S.schedTo);
+  return a <= b ? m >= a && m < b : m >= a || m < b;
+}
+function fireAlarm(kind, text, key='', match=true){
+  if (!match || !S.armed || !S.rules[kind] || Date.now() < mutedUntil || !inSchedule()) return;
+  const now = Date.now(), k = kind + key;
+  if (!pend[k] || now - pend[k].last > 2500) pend[k] = {first:now, last:now}; else pend[k].last = now;
+  if (now - pend[k].first < S.confirm * 1000) return;
+  if (now - (lastAlarm[k] || 0) < S.pause * 1000) return;
+  lastAlarm[k] = now; triggerAlarm(text);
+}
+function triggerAlarm(text){
+  const now = Date.now(); alarmUntil = performance.now() + 4000;
   playSound(); $('#alarmTxt').textContent = text; $('#alarm').classList.add('show');
   clearTimeout(fireAlarm.t); fireAlarm.t = setTimeout(() => $('#alarm').classList.remove('show'), 6000);
+  if (S.speak && window.speechSynthesis){ const u = new SpeechSynthesisUtterance('Achtung. ' + text); u.lang = 'de-DE'; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+  if (S.notify && window.Notification && Notification.permission === 'granted'){ try { new Notification('Gestik – Alarm', {body:text}); } catch(e){} }
   log.unshift({t:now, text, img:snap()}); log = log.slice(0, 30); store.set('gestik-log', log);
   if (tab === 'alarm') renderLog();
 }
@@ -725,34 +883,112 @@ function corners(x0, y0, x1, y1, col){
   ctx.stroke();
 }
 function conn(P, list){ ctx.beginPath(); for (const c of list){ const a = P[c.start], b = P[c.end]; ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } ctx.stroke(); }
-function drawHand(h, col='#ffffff'){
+function drawHand(h, col='#ffffff', P = h.p){
   const s = sc(); ctx.lineWidth = 2*s; ctx.strokeStyle = col; ctx.globalAlpha = .85; ctx.lineCap = 'round';
-  ctx.beginPath(); for (const [a,b] of HC){ ctx.moveTo(h.p[a].x, h.p[a].y); ctx.lineTo(h.p[b].x, h.p[b].y); } ctx.stroke(); ctx.globalAlpha = 1;
-  h.p.forEach((q,i) => { const tip = TIPS.indexOf(i); ctx.fillStyle = tip >= 0 ? (h.f[tip] ? '#2563eb' : '#9ca3af') : '#fff'; ctx.beginPath(); ctx.arc(q.x, q.y, (tip >= 0 ? 4.5 : 3)*s, 0, 7); ctx.fill(); });
+  ctx.beginPath(); for (const [a,b] of HC){ ctx.moveTo(P[a].x, P[a].y); ctx.lineTo(P[b].x, P[b].y); } ctx.stroke(); ctx.globalAlpha = 1;
+  P.forEach((q,i) => { const tip = TIPS.indexOf(i); ctx.fillStyle = tip >= 0 ? (h.f[tip] ? '#2563eb' : '#9ca3af') : '#fff'; ctx.beginPath(); ctx.arc(q.x, q.y, (tip >= 0 ? 4.5 : 3)*s, 0, 7); ctx.fill(); });
+}
+const FL = FaceLandmarker;
+const LIPS_OUT = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185];
+const LIPS_IN = [78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
+const NOSE = [168,6,197,195,5,4,1,19,94,2];
+function poly(P, ids){ ctx.beginPath(); ids.forEach((i,k) => k ? ctx.lineTo(P[i].x, P[i].y) : ctx.moveTo(P[i].x, P[i].y)); ctx.closePath(); }
+function drawFaceDetail(f){
+  const P = f.D, s = sc(); let z0 = 1e9, z1 = -1e9;
+  for (const q of P){ if (q.z < z0) z0 = q.z; if (q.z > z1) z1 = q.z; }
+  const span = (z1 - z0) || 1, T = FL.FACE_LANDMARKS_TESSELATION, paths = [new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+  for (const c of T){ const a = P[c.start], b = P[c.end], d = Math.min(3, Math.floor(((a.z + b.z)/2 - z0) / span * 4)); paths[d].moveTo(a.x, a.y); paths[d].lineTo(b.x, b.y); }
+  ctx.lineWidth = .7*s; [.55, .38, .24, .12].forEach((al, i) => { ctx.strokeStyle = `rgba(226,232,240,${al})`; ctx.stroke(paths[i]); });
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.lineWidth = 1.6*s; ctx.strokeStyle = 'rgba(255,255,255,.9)'; conn(P, FL.FACE_LANDMARKS_FACE_OVAL);
+  ctx.lineWidth = 2.2*s; ctx.strokeStyle = '#cbd5e1'; conn(P, FL.FACE_LANDMARKS_LEFT_EYEBROW); conn(P, FL.FACE_LANDMARKS_RIGHT_EYEBROW);
+  ctx.lineWidth = 1.6*s; ctx.strokeStyle = '#93c5fd'; conn(P, FL.FACE_LANDMARKS_LEFT_EYE); conn(P, FL.FACE_LANDMARKS_RIGHT_EYE);
+  if (P.length > 477) for (const c of [468, 473]){
+    const r = Math.max(1.5, (dist(P[c], P[c+1]) + dist(P[c], P[c+3])) / 2);
+    ctx.fillStyle = 'rgba(59,130,246,.85)'; ctx.beginPath(); ctx.arc(P[c].x, P[c].y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = '#0b1220'; ctx.beginPath(); ctx.arc(P[c].x, P[c].y, r*.45, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(P[c].x - r*.3, P[c].y - r*.3, r*.18, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(248,113,113,.38)'; poly(P, LIPS_OUT); ctx.fill();
+  ctx.fillStyle = 'rgba(17,24,39,.85)'; poly(P, LIPS_IN); ctx.fill();
+  ctx.lineWidth = 1.5*s; ctx.strokeStyle = '#fca5a5'; conn(P, FL.FACE_LANDMARKS_LIPS);
+  ctx.lineWidth = 1.2*s; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); NOSE.forEach((i,k) => k ? ctx.lineTo(P[i].x, P[i].y) : ctx.moveTo(P[i].x, P[i].y)); ctx.stroke();
+}
+const FINGERS = [[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
+function drawHandModel(h, alpha){
+  const P = h.D, sz = dist(P[0], P[9]) || 1, s = sc();
+  const line = (a, b) => { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); };
+  const order = FINGERS.map((f,i) => [i, f.reduce((a,j) => a + P[j].z, 0)]).sort((a,b) => b[1] - a[1]).map(x => x[0]);
+  const width = (fi, k) => sz * ((fi === 0 ? .3 : fi === 4 ? .22 : .26) - k * .03);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = ctx.lineJoin = 'round';
+  const palm = [0,1,2,5,9,13,17];
+  // Umriss
+  ctx.strokeStyle = '#57534e'; ctx.lineWidth = sz*.24 + 3*s; poly(P, palm); ctx.stroke();
+  for (const fi of order) for (let k = 0; k < 3; k++){ ctx.lineWidth = width(fi, k) + 3*s; line(P[FINGERS[fi][k]], P[FINGERS[fi][k+1]]); }
+  // Füllung mit Tiefe
+  const g = ctx.createLinearGradient(P[0].x, P[0].y, P[9].x, P[9].y); g.addColorStop(0, '#d6d3d1'); g.addColorStop(1, '#f5f5f4');
+  ctx.fillStyle = g; ctx.strokeStyle = g; ctx.lineWidth = sz*.24; poly(P, palm); ctx.fill(); ctx.stroke();
+  for (const fi of order){
+    const f = FINGERS[fi];
+    for (let k = 0; k < 3; k++){ const zz = (P[f[k]].z + P[f[k+1]].z) / 2 - P[0].z, l = Math.max(78, Math.min(97, 90 - zz / sz * 25)); ctx.strokeStyle = `hsl(30,8%,${l}%)`; ctx.lineWidth = width(fi, k); line(P[f[k]], P[f[k+1]]); }
+    ctx.strokeStyle = 'rgba(87,83,78,.35)'; ctx.lineWidth = 1*s;
+    for (const j of [f[1], f[2]]){ const a = P[j-1], b = P[j+1], ang = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI/2, w = width(fi, 1) * .35; ctx.beginPath(); ctx.moveTo(P[j].x - Math.cos(ang)*w, P[j].y - Math.sin(ang)*w); ctx.lineTo(P[j].x + Math.cos(ang)*w, P[j].y + Math.sin(ang)*w); ctx.stroke(); }
+    const t = P[f[3]], p = P[f[2]], ang = Math.atan2(t.y - p.y, t.x - p.x), nw = width(fi, 2) * .32;
+    ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(ang); ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.strokeStyle = 'rgba(168,162,158,.8)'; ctx.lineWidth = 1*s;
+    ctx.beginPath(); ctx.ellipse(-nw*.6, 0, nw*1.1, nw*.85, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  ctx.restore();
+}
+function drawVideoRegion(r, radius){
+  const v = r.full ? {sx:0, sy:0, sw:W, sh:H} : toVid(r); ctx.save(); ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, radius); ctx.clip();
+  if (mirror){ ctx.translate(r.x + r.w, r.y); ctx.scale(-1, 1); ctx.drawImage(video, v.sx, v.sy, v.sw, v.sh, 0, 0, r.w, r.h); }
+  else ctx.drawImage(video, v.sx, v.sy, v.sw, v.sh, r.x, r.y, r.w, r.h);
+  ctx.restore();
 }
 function personOf(f){
   const cx = (f.box.x0+f.box.x1)/2, cy = (f.box.y0+f.box.y1)/2; let best = null, bd = 1e9;
   for (const r of recog){ const rx = mirror ? W - (r.b.x + r.b.width/2) : r.b.x + r.b.width/2, ry = r.b.y + r.b.height/2, d = Math.hypot(rx-cx, ry-cy); if (d < bd && d < (f.box.x1-f.box.x0)*.6){ bd = d; best = r; } }
   return best ? best.p : null;
 }
-function drawLive(){
-  const s = sc();
+function drawLive(now){
+  const s = sc(), dk = dark(), v3 = S.view === '3d';
+  // Gegenstände in der Hand
+  if (S.things && !v3) for (const h of hands){
+    const t = things.hand[h.key]; if (!t || now - t.t > 2500) continue;
+    const r = handRect(h);
+    if (dk){ drawVideoRegion(r, 14*s); ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 2*s; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 14*s); ctx.stroke(); }
+    else corners(r.x, r.y, r.x + r.w, r.y + r.h, '#60a5fa');
+    pill(`${t.label} · ${Math.round(t.p*100)} %`, r.x + r.w/2, r.y + r.h + 16*s, '#2563eb', '#fff');
+  }
+  if (S.objects && !v3) for (const o of objects){
+    const x0 = mirror ? W - (o.b.originX + o.b.width) : o.b.originX, r = {x:x0, y:o.b.originY, w:o.b.width, h:o.b.height};
+    if (dk) drawVideoRegion(r, 8*s);
+    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2*s; ctx.strokeRect(r.x, r.y, r.w, r.h);
+    pill(`${o.n} ${Math.round(o.sc*100)} %`, r.x + r.w/2, r.y + 16*s, '#2563eb', '#fff');
+  }
   for (const f of faces){
-    if (S.mesh === 'punkte'){ ctx.fillStyle = 'rgba(255,255,255,.75)'; for (const q of f.P) ctx.fillRect(q.x-1*s, q.y-1*s, 2*s, 2*s); }
-    else if (S.mesh === 'netz'){ ctx.lineWidth = .8*s; ctx.strokeStyle = 'rgba(255,255,255,.28)'; conn(f.P, FaceLandmarker.FACE_LANDMARKS_TESSELATION); ctx.lineWidth = 1.4*s; ctx.strokeStyle = 'rgba(255,255,255,.85)'; conn(f.P, FaceLandmarker.FACE_LANDMARKS_CONTOURS); }
-    else if (S.mesh === 'konturen'){ ctx.lineWidth = 2*s; ctx.strokeStyle = 'rgba(255,255,255,.9)'; conn(f.P, FaceLandmarker.FACE_LANDMARKS_CONTOURS); }
+    const P = f.D;
+    if (S.mesh === 'detail') drawFaceDetail(f);
+    else if (S.mesh === 'punkte'){ ctx.fillStyle = 'rgba(255,255,255,.8)'; for (const q of P) ctx.fillRect(q.x-1*s, q.y-1*s, 2*s, 2*s); }
+    else if (S.mesh === 'netz'){ ctx.lineWidth = .8*s; ctx.strokeStyle = 'rgba(255,255,255,.3)'; conn(P, FL.FACE_LANDMARKS_TESSELATION); ctx.lineWidth = 1.4*s; ctx.strokeStyle = 'rgba(255,255,255,.85)'; conn(P, FL.FACE_LANDMARKS_CONTOURS); }
+    else if (S.mesh === 'konturen'){ ctx.lineWidth = 2*s; ctx.strokeStyle = 'rgba(255,255,255,.9)'; conn(P, FL.FACE_LANDMARKS_CONTOURS); }
     if (S.names){
       const p = f.person, col = p?.mode === 'alarm' ? '#dc2626' : p?.mode === 'trusted' ? '#16a34a' : '#ffffff';
-      const pad = 10*s; corners(f.box.x0-pad, f.box.y0-pad*2.5, f.box.x1+pad, f.box.y1+pad, col);
+      const pad = 10*s; if (!v3) corners(f.box.x0-pad, f.box.y0-pad*2.5, f.box.x1+pad, f.box.y1+pad, col);
+      const head = f.i === 0 && things.head && now - things.head.t < 3000 ? ' · ' + things.head.label : '';
       const name = p ? p.name : recReady ? 'Unbekannt' : 'Gesicht';
-      pill(name + ' · ' + f.emo + (f.masked ? ' · verdeckt' : ''), (f.box.x0+f.box.x1)/2, f.box.y0 - pad*2.5 - 18*s, col === '#ffffff' ? '#fff' : col, col === '#ffffff' ? '#111827' : '#fff');
+      pill(name + ' · ' + f.emo + head + (f.masked && !head ? ' · verdeckt' : ''), (f.box.x0+f.box.x1)/2, f.box.y0 - pad*2.5 - 18*s, col === '#ffffff' ? '#fff' : col, col === '#ffffff' ? '#111827' : '#fff');
     }
   }
-  if (S.hands) for (const h of hands){ drawHand(h); pill(h.g, h.p[0].x, h.p[0].y + 30*s); }
-  if (S.objects) for (const o of objects){
-    const x0 = mirror ? W - (o.b.originX + o.b.width) : o.b.originX;
-    ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2*s; ctx.strokeRect(x0, o.b.originY, o.b.width, o.b.height);
-    pill(`${o.n} ${Math.round(o.sc*100)} %`, x0 + o.b.width/2, o.b.originY + 16*s, '#2563eb', '#fff');
+  if (S.hand !== 'aus') for (const h of hands){
+    if (S.hand === 'modell') drawHandModel(h, dk ? 1 : .62); else drawHand(h, '#ffffff', h.D);
+    pill(h.g, h.D[0].x, h.D[0].y + 30*s);
+  }
+  if (v3){ ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = `500 ${13*s}px Inter, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(`3D · Drehung ${Math.round(yaw*57.3)}° / ${Math.round(-pitch*57.3)}°`, 16*s, H - 16*s); }
+  if (S.view === 'pip'){
+    const w = W*.26, hgt = w*H/W, r = {x:W - w - 16*s, y:H - hgt - 16*s, w, h:hgt};
+    drawVideoRegion({x:r.x, y:r.y, w:r.w, h:r.h, full:true}, 10*s);
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5*s; ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 10*s); ctx.stroke();
   }
 }
 
@@ -893,6 +1129,8 @@ function updateLive(){
       ${bars.map(([n,v]) => `<div class="bar"><span>${n}</span><div><i style="width:${Math.min(100,v*100)}%"></i></div><em>${Math.round(Math.min(1,v)*100)}</em></div>`).join('')}</div>`;
   }).join('') : 'Kein Gesicht im Bild';
   $('#liveHands').innerHTML = hands.length ? hands.map(h => `<div class="row"><div><b>${h.g}</b><div class="fing">${h.f.map(x => `<i class="${x?'on':''}"></i>`).join('')}</div></div><span class="mute">${h.side} · ${h.count} Finger</span></div>`).join('') : 'Keine Hand im Bild';
+  const tn = performance.now(), th = hands.map(h => things.hand[h.key]).filter(t => t && tn - t.t < 2500), hd = things.head && tn - things.head.t < 3000 ? things.head : null;
+  $('#liveThings').innerHTML = !S.things ? 'Ausgeschaltet – unter dem Bild „Gegenstände“ anklicken' : (th.length || hd) ? [...th.map(t => `<div class="thing"><span>In der Hand: <b>${esc(t.label)}</b></span><span class="mute">${Math.round(t.p*100)} %</span></div>`), ...(hd ? [`<div class="thing"><span>Am Kopf: <b>${esc(hd.label)}</b></span><span class="mute">${Math.round(hd.p*100)} %</span></div>`] : [])].join('') : (clipReady ? 'Nichts erkannt – halte etwas in die Kamera' : 'Erkennung lädt …');
   if (S.objects){
     const cnt = {}; objects.forEach(o => cnt[o.n] = (cnt[o.n] || 0) + 1);
     $('#liveObj').innerHTML = objects.length ? Object.entries(cnt).map(([n,c]) => `<div class="row"><span>${esc(n)}</span><b>${c}</b></div>`).join('') : (objOK ? 'Nichts erkannt' : 'Objekt-Erkennung lädt …');
@@ -924,16 +1162,20 @@ function loop(){
   pump();
   const seen = new Set([...interp(hands, h => h.key, dt), ...interp(faces, f => 'f' + f.i, dt)]);
   for (const k of disp.keys()) if (!seen.has(k)) disp.delete(k);
-  for (const f of faces){ let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0; for (const q of f.P){ if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; } f.box = {x0, y0, x1, y1}; }
+  const v3 = S.view === '3d';
+  if (v3){ if (spin) tYaw += dt * .0007; yaw += (tYaw - yaw) * .15; pitch += (tPitch - pitch) * .15; }
+  for (const f of faces){ f.D = v3 ? rot(f.P) : f.P; let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0; for (const q of f.D){ if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; } f.box = {x0, y0, x1, y1}; }
+  for (const h of hands) h.D = v3 ? rot(h.P) : h.P;
   ctx.clearRect(0, 0, W, H);
-  if (!S.video){ ctx.fillStyle = '#0b0d10'; ctx.fillRect(0, 0, W, H); }
+  if (dark()){ ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
   if (tab === 'extra'){ if (sub === 'fx') runFx(); else if (sub === 'game') runGame(now); else runCtrl(now); }
-  else drawLive();
+  else drawLive(now);
   if (now < alarmUntil){ ctx.strokeStyle = `rgba(220,38,38,${.55 + .45*Math.sin(now/110)})`; ctx.lineWidth = 8*sc(); ctx.strokeRect(4, 4, W-8, H-8); }
   if (now - tPerf > 1000){ $('#perf').textContent = coreReady ? `Erkennung ${detN}× pro Sek. · ${Math.round(lastMs)} ms` : 'KI lädt …'; detN = 0; tPerf = now; }
   if (!coreReady) return;
-  if (recReady && !recBusy && now - tRec > 1500 && (faces.length || recog.length)){ tRec = now; runRecognition(); }
+  if (recReady && !recBusy && now - tRec > (lastMs > 90 ? 3500 : 1800) && (faces.length || recog.length)){ tRec = now; runRecognition(); }
   if (now - tMask > 500){ tMask = now; try { maskCheck(); } catch(e){} }
+  clipPump(now);
   if (embOK && !embWant){
     if (capturing && now - tEmb > 150){ tEmb = now; embWant = 'cap'; }
     else if (!capturing && now - tEmb > 450 && classes.filter(c => c.s.length >= 3).length >= 2 && (tab === 'train' || tab === 'live' || (S.armed && S.rules.custom))){ tEmb = now; embWant = 'pred'; }
